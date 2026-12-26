@@ -3,6 +3,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import PageHeader from "../components/PageHeader";
+import SEO from "../components/SEO";
 import ActivityStats from "../components/ActivityStats";
 import EditProfileModal from "../components/settings/EditProfileModal";
 import SecurityModal from "../components/settings/SecurityModal";
@@ -125,6 +126,7 @@ function ProfilePage() {
 
   return (
     <div className="font-sans max-w-6xl mx-auto">
+      <SEO title={t('nav.profile')} path="/profile" noindex />
       {/* ── Page Header ── */}
       <PageHeader
         icon={getInitials(user.name)}

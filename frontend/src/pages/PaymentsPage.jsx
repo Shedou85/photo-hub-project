@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
+import SEO from '../components/SEO';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 
@@ -282,6 +283,7 @@ const PaymentsPage = () => {
 
   return (
     <div className="font-sans max-w-6xl mx-auto">
+      <SEO title={t('nav.payments')} path="/payments" noindex />
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg text-sm font-medium shadow-lg transition-all ${

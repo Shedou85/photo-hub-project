@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import PageHeader from '../components/PageHeader';
+import SEO from '../components/SEO';
 import { api } from '../lib/api';
 import Dropdown from '../components/primitives/Dropdown';
 
@@ -515,6 +516,7 @@ const AdminPage = () => {
   // ---------- Render ----------
   return (
     <div className="space-y-6">
+      <SEO title={t('nav.admin')} path="/admin" noindex />
       <PageHeader
         icon={ShieldIcon}
         title={t('admin.title')}

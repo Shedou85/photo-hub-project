@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import PageHeader from "../components/PageHeader";
+import SEO from "../components/SEO";
 import Button from "../components/primitives/Button";
 import Input from "../components/primitives/Input";
 import Dropdown from "../components/primitives/Dropdown";
@@ -267,6 +268,7 @@ function CollectionsListPage() {
 
   return (
     <div className="font-sans max-w-6xl mx-auto">
+      <SEO title={t('collections.title')} path="/collections" noindex />
       {/* ── Page Header with New Collection button ── */}
       <PageHeader
         icon="🗂️"

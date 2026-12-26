@@ -150,6 +150,8 @@ function SkeletonCard() {
 function StatCard({ card, value, sublabel, loaded, delay }) {
   const { t } = useTranslation();
   const { accentBorder, accentIcon, labelKey, Icon } = card;
+  // Text values ("No downloads yet", "5 minutes ago") are longer than counts
+  const valueSize = typeof value === "string" ? "text-lg leading-6 py-[3px]" : "text-3xl leading-none";
 
   return (
     <div
@@ -170,7 +172,7 @@ function StatCard({ card, value, sublabel, loaded, delay }) {
         <Icon className="w-full h-full" />
       </div>
 
-      <p className="text-3xl font-bold text-white tabular-nums leading-none mt-1 mb-2">
+      <p className={`${valueSize} pr-10 font-bold text-white tabular-nums mt-1 mb-2`}>
         {value}
       </p>
 
@@ -263,7 +265,7 @@ export default function CollectionAnalytics({ collectionId, isPro }) {
 
       {/* Business: full analytics */}
       {isPro ? (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           {loading
             ? STAT_CARDS.map((card) => <SkeletonCard key={card.key} />)
             : STAT_CARDS.map((card, index) => (

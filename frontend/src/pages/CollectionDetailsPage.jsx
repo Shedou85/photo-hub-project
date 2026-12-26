@@ -7,6 +7,7 @@ import { PHOTO_GRID_CLASSES } from '../constants/styles';
 import Button from '../components/primitives/Button';
 import Badge from '../components/primitives/Badge';
 import Accordion from '../components/Accordion';
+import SEO from '../components/SEO';
 import PromotionalConsentModal from '../components/collection/PromotionalConsentModal';
 import SortablePhotoGrid from '../components/collection/SortablePhotoGrid';
 import CollectionAnalytics from '../components/collection/CollectionAnalytics';
@@ -378,6 +379,7 @@ function CollectionDetailsPage() {
 
   return (
     <div className="font-sans max-w-6xl mx-auto">
+      <SEO title={collection.name} path={`/collection/${id}`} noindex />
       {/* ── Back link ── */}
       <Link
         to="/collections"
