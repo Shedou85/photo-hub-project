@@ -46,3 +46,17 @@ export function getAccentButtonStyle(accentColor) {
     boxShadow: `0 4px 16px ${accentColor}59`,
   };
 }
+
+/**
+ * Black or white, whichever reads better on the given hex color.
+ * @param {string} hex - '#rgb', '#rrggbb' or '#rrggbbaa'
+ * @returns {string} '#000000' or '#ffffff'
+ */
+export function readableTextColor(hex) {
+  const digits = hex.replace('#', '');
+  const full = digits.length === 3 ? digits.replace(/./g, '$&$&') : digits;
+  const [r, g, b] = [0, 2, 4]
+    .map((start) => parseInt(full.slice(start, start + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
+}

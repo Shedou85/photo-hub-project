@@ -989,6 +989,12 @@
     "close": "Uždaryti",
     "previous": "Ankstesnė nuotrauka",
     "next": "Kita nuotrauka",
+    "photosLink": "Žiūrėti visas nuotraukas ({{count}})",
+    "about": "Apie mane",
+    "contactTitle": "Susisiekime",
+    "visitWebsite": "Aplankyti svetainę",
+    "counter": "{{current}} iš {{total}}",
+    "retry": "Bandyti dar kartą",
     "errors": {
       "USERNAME_REQUIRED": "Įrašykite adresą.",
       "USERNAME_INVALID": "Adresas netinkamas: 3–50 ženklų, mažosios lotyniškos raidės, skaičiai ir brūkšneliai.",

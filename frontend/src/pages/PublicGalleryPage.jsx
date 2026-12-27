@@ -1,110 +1,125 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import clsx from 'clsx';
 import SEO from '../components/SEO';
-import PublicPageStatus from '../components/PublicPageStatus';
-import OptimizedImage from '../components/primitives/OptimizedImage';
+import LanguageSwitcher from '../components/LanguageSwitcher';
+import PhotoViewer from '../components/public/PhotoViewer';
+import PortfolioPhoto from '../components/public/PortfolioPhoto';
+import PublicFooter from '../components/public/PublicFooter';
+import PublicPageStatus from '../components/public/PublicPageStatus';
 import { usePublicData } from '../hooks/usePublicData';
 import { useLightbox } from '../hooks/useLightbox';
-import { useSwipe } from '../hooks/useSwipe';
+import useMediaQuery from '../hooks/useMediaQuery';
+import { displayFont } from '../utils/displayFont';
+import { buildPhotoRows, lqipRatio } from '../utils/photoRows';
 import { portfolioPreviewUrl } from '../utils/photoUrl';
 
 const NO_PHOTOS = [];
-const CONTROL_CLASSES = 'absolute z-10 w-11 h-11 rounded-full bg-black/50 hover:bg-black/70 border border-white/20 text-white text-xl flex items-center justify-center transition-colors';
 
 function PublicGalleryPage() {
   const { username, collectionId } = useParams();
   const { t } = useTranslation();
   const { state, data } = usePublicData(`/u/${encodeURIComponent(username)}/${encodeURIComponent(collectionId)}`);
+  const isWide = useMediaQuery('(min-width: 1024px)');
+  const isMedium = useMediaQuery('(min-width: 640px)');
 
   const photos = data?.collection?.photos ?? NO_PHOTOS;
+  const rowRatio = isWide ? 3.4 : isMedium ? 2.6 : 1.5;
+  const rows = useMemo(
+    () => buildPhotoRows(photos.map((photo) => lqipRatio(photo.lqip)), rowRatio),
+    [photos, rowRatio]
+  );
   const previewUrl = useCallback(
-    (index) => portfolioPreviewUrl(username, collectionId, photos[index].id),
+    (index) => photos[index].previewUrl || portfolioPreviewUrl(username, collectionId, photos[index].id),
     [username, collectionId, photos]
   );
   const { lightboxIndex, open, close, prev, next } = useLightbox(photos.length, previewUrl);
-  const swipeHandlers = useSwipe({ onSwipeLeft: next, onSwipeRight: prev, onSwipeDown: close });
-  const isOpen = lightboxIndex !== null;
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, [isOpen]);
 
   if (state !== 'ready') return <PublicPageStatus state={state} />;
 
   const { photographer, collection } = data;
   const name = photographer.name || photographer.username;
+  const headingFont = displayFont(photographer.fontFamily);
   const altText = (index) => t('publicProfile.photoAlt', { title: collection.title, number: index + 1 });
 
   return (
-    <div className="min-h-screen bg-surface-darker font-sans">
+    <div className="min-h-screen bg-viewer font-sans text-white">
       <SEO
         title={`${collection.title} – ${name}`}
         path={`/${photographer.username}/${collection.id}`}
-        image={photos[0]?.thumbnailUrl || undefined}
+        image={photos.length > 0 ? portfolioPreviewUrl(photographer.username, collection.id, photos[0].id) : undefined}
       />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
-        <Link to={`/${photographer.username}`} className="text-sm text-white/60 hover:text-white transition-colors">
-          ← {t('publicProfile.backToProfile')}
-        </Link>
-        <h1 className="mt-4 text-2xl sm:text-3xl font-bold text-white break-words">{collection.title}</h1>
-        <p className="mt-1 mb-8 text-white/50 text-sm">{name}</p>
-
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {photos.map((photo, index) => (
-            <button
-              key={photo.id}
-              type="button"
-              onClick={() => open(index)}
-              aria-label={t('publicProfile.openPhoto', { number: index + 1 })}
-              className="rounded-lg overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
-            >
-              <OptimizedImage
-                src={photo.thumbnailUrl || previewUrl(index)}
-                alt={altText(index)}
-                lqip={photo.lqip}
-                containerClassName="aspect-square"
-                className="w-full h-full object-cover"
-              />
-            </button>
-          ))}
+      <main className="max-w-[1400px] mx-auto px-4 sm:px-8">
+        <div className="flex items-center justify-between gap-6 pt-5 sm:pt-7">
+          <Link
+            to={`/${photographer.username}`}
+            className="inline-flex items-center gap-2 min-h-[44px] min-w-0 text-white/90 hover:text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+            <span className="truncate">{name}</span>
+          </Link>
+          <LanguageSwitcher />
         </div>
+
+        <h1 className={clsx('mt-12 sm:mt-20 text-[clamp(2.25rem,6vw,4.5rem)] leading-[1.02] break-words [text-wrap:balance]', headingFont)}>
+          {collection.title}
+        </h1>
+        <p className="mt-3 mb-8 sm:mb-12 text-viewer-muted">{t('publicProfile.photoCount', { count: photos.length })}</p>
+
+        <div className="space-y-1.5 sm:space-y-2">
+          {rows.map((row) => {
+            const rowSum = row.reduce((sum, item) => sum + item.ratio, 0);
+            return (
+              // The width limit keeps a lone portrait photo from outgrowing the screen
+              <div key={row[0].index} className="flex gap-1.5 sm:gap-2" style={{ maxWidth: `${rowSum * 85}svh` }}>
+                {row.map(({ index, ratio }) => (
+                  <button
+                    key={photos[index].id}
+                    type="button"
+                    onClick={() => open(index)}
+                    aria-label={t('publicProfile.openPhoto', { number: index + 1 })}
+                    className="relative min-w-0 overflow-hidden bg-viewer-raised cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    style={{ flex: `${ratio / rowSum} 1 0%`, aspectRatio: ratio }}
+                  >
+                    <PortfolioPhoto
+                      username={photographer.username}
+                      collectionId={collection.id}
+                      photo={photos[index]}
+                      alt={altText(index)}
+                      sizes={`(min-width: 1400px) ${Math.round((1340 * ratio) / rowSum)}px, ${Math.round((100 * ratio) / rowSum)}vw`}
+                    />
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+
+        <Link
+          to={`/${photographer.username}`}
+          className="mt-14 inline-flex items-center min-h-[48px] px-6 rounded-sm border border-white/40 font-medium hover:bg-white hover:text-black transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          {t('publicProfile.backToProfile')}
+        </Link>
       </main>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={altText(lightboxIndex)}
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 sm:p-8 touch-none"
-          onClick={close}
-          {...swipeHandlers}
-        >
-          <img
-            key={photos[lightboxIndex].id}
-            src={previewUrl(lightboxIndex)}
-            alt={altText(lightboxIndex)}
-            className="max-w-full max-h-full object-contain select-none"
-            onClick={(e) => e.stopPropagation()}
-            draggable={false}
-          />
-          <button type="button" autoFocus onClick={close} aria-label={t('publicProfile.close')} className={`${CONTROL_CLASSES} top-4 right-4`}>
-            ×
-          </button>
-          {photos.length > 1 && (
-            <>
-              <button type="button" onClick={(e) => { e.stopPropagation(); prev(); }} aria-label={t('publicProfile.previous')} className={`${CONTROL_CLASSES} left-3 top-1/2 -translate-y-1/2`}>
-                ‹
-              </button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); next(); }} aria-label={t('publicProfile.next')} className={`${CONTROL_CLASSES} right-3 top-1/2 -translate-y-1/2`}>
-                ›
-              </button>
-            </>
-          )}
-        </div>
+      <PublicFooter />
+
+      {lightboxIndex !== null && (
+        <PhotoViewer
+          photo={photos[lightboxIndex]}
+          src={previewUrl(lightboxIndex)}
+          alt={altText(lightboxIndex)}
+          index={lightboxIndex}
+          total={photos.length}
+          onClose={close}
+          onPrev={prev}
+          onNext={next}
+        />
       )}
     </div>
   );

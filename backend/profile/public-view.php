@@ -4,7 +4,8 @@
  *
  * GET /u/{username}                          — profile and its public collections
  * GET /u/{username}/{collectionId}           — photos of one public collection
- * GET /u/{username}/{collectionId}/{photoId} — redirect to a reduced-size photo
+ * GET /u/{username}/{collectionId}/{photoId} — redirect to a reduced-size photo;
+ *     with ?grid it never waits and may redirect to the small thumbnail instead
  *
  * Everything that is not public answers 404, so nobody can tell whether it exists.
  * Never return client data, collection names, file names, email or plan from here.
@@ -13,8 +14,10 @@
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/r2.php';
+require_once __DIR__ . '/../helpers/portfolio-preview.php';
 
-const PORTFOLIO_PREVIEW_WIDTH = 1600;
+// Photos per collection on the profile page: the opening photo and an album spread
+const PROFILE_PHOTOS_PER_COLLECTION = 4;
 
 header('Content-Type: application/json');
 
@@ -24,38 +27,12 @@ function publicNotFound(): never {
     exit;
 }
 
-/**
- * Object key of the photo's preview, created on first view.
- * Falls back to the thumbnail when the preview cannot be made.
- */
-function ensurePortfolioPreview(string $collectionId, array $photo): ?string {
-    $key = portfolioPreviewKey($collectionId, $photo['id']);
-    $source = null;
-    $preview = null;
-
-    try {
-        if (r2Exists($key)) {
-            return $key;
-        }
-        $source = tempnam(sys_get_temp_dir(), 'pf_');
-        file_put_contents($source, r2GetStream($photo['storagePath'])->detach());
-        $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($source);
-        $preview = generateThumbnail($source, $mimeType, PORTFOLIO_PREVIEW_WIDTH);
-        if ($preview !== null) {
-            r2Upload($preview, $key, 'image/jpeg');
-            return $key;
-        }
-    } catch (Throwable $e) {
-        error_log('Portfolio preview failed: ' . $e->getMessage());
-    } finally {
-        foreach ([$source, $preview] as $file) {
-            if ($file) {
-                @unlink($file);
-            }
-        }
-    }
-
-    return $photo['thumbnailPath'];
+function publicPhoto(array $photo): array {
+    return [
+        'id' => $photo['id'],
+        'thumbnailUrl' => $photo['thumbnailPath'] ? r2GetUrl($photo['thumbnailPath']) : null,
+        'lqip' => $photo['lqip'],
+    ];
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -78,7 +55,7 @@ try {
 
     $stmt = $pdo->prepare(
         "SELECT id, name, username, bio, profileTagline, specialties, location, websiteUrl,
-                instagramUrl, brandingColor, brandingLogoUrl, plan
+                instagramUrl, brandingColor, brandingLogoUrl, brandingSettings, plan
          FROM `User`
          WHERE username = ? AND isProfilePublic = 1 AND status = 'ACTIVE' LIMIT 1"
     );
@@ -88,29 +65,36 @@ try {
         publicNotFound();
     }
 
+    $branding = [
+        'accentColor' => $user['brandingColor'],
+        'fontFamily' => json_decode((string) $user['brandingSettings'], true)['fontFamily'] ?? null,
+    ];
+
     if ($collectionId === null) {
         $stmt = $pdo->prepare(
-            "SELECT c.id, c.portfolioTitle AS title,
-                    (SELECT COUNT(*) FROM `EditedPhoto` e WHERE e.collectionId = c.id) AS photoCount,
-                    (SELECT e.thumbnailPath FROM `EditedPhoto` e
-                     WHERE e.collectionId = c.id AND e.thumbnailPath IS NOT NULL
-                     ORDER BY e.filename LIMIT 1) AS coverPath
-             FROM `Collection` c
-             WHERE c.userId = ? AND c.isPublicPortfolio = 1 AND c.status IN ('DELIVERED', 'DOWNLOADED')
-             ORDER BY c.createdAt DESC"
+            "SELECT * FROM (
+                 SELECT c.id AS collectionId, c.portfolioTitle, c.createdAt, e.id, e.thumbnailPath, e.lqip,
+                        COUNT(*) OVER (PARTITION BY c.id) AS photoCount,
+                        ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY e.filename, e.id) AS position
+                 FROM `Collection` c
+                 JOIN `EditedPhoto` e ON e.collectionId = c.id
+                 WHERE c.userId = ? AND c.isPublicPortfolio = 1 AND c.status IN ('DELIVERED', 'DOWNLOADED')
+             ) photos
+             WHERE position <= " . PROFILE_PHOTOS_PER_COLLECTION . "
+             ORDER BY createdAt DESC, collectionId, position"
         );
         $stmt->execute([$user['id']]);
 
         $collections = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            if ((int) $row['photoCount'] > 0) {
-                $collections[] = [
-                    'id' => $row['id'],
-                    'title' => $row['title'],
-                    'photoCount' => (int) $row['photoCount'],
-                    'coverUrl' => $row['coverPath'] ? r2GetUrl($row['coverPath']) : null,
-                ];
-            }
+            $id = $row['collectionId'];
+            $collections[$id] ??= [
+                'id' => $id,
+                'title' => $row['portfolioTitle'],
+                'photoCount' => (int) $row['photoCount'],
+                'photos' => [],
+            ];
+            $collections[$id]['photos'][] = publicPhoto($row);
         }
 
         $showLogo = (UNLIMITED_ACCESS || $user['plan'] === 'PRO') && !empty($user['brandingLogoUrl']);
@@ -125,10 +109,9 @@ try {
                 'location' => $user['location'],
                 'websiteUrl' => $user['websiteUrl'],
                 'instagramUrl' => $user['instagramUrl'],
-                'accentColor' => $user['brandingColor'],
                 'logoUrl' => $showLogo ? r2GetUrl($user['brandingLogoUrl']) : null,
-            ],
-            'collections' => $collections,
+            ] + $branding,
+            'collections' => array_values($collections),
         ]);
         exit;
     }
@@ -144,17 +127,25 @@ try {
     }
 
     if ($photoId === null) {
-        $stmt = $pdo->prepare('SELECT id, thumbnailPath, lqip FROM `EditedPhoto` WHERE collectionId = ? ORDER BY filename');
+        $stmt = $pdo->prepare('SELECT id, thumbnailPath, lqip FROM `EditedPhoto` WHERE collectionId = ? ORDER BY filename, id');
         $stmt->execute([$collection['id']]);
-        $photos = array_map(fn(array $photo) => [
-            'id' => $photo['id'],
-            'thumbnailUrl' => $photo['thumbnailPath'] ? r2GetUrl($photo['thumbnailPath']) : null,
-            'lqip' => $photo['lqip'],
-        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+
+        // Previews that already exist are linked directly, so opening a gallery
+        // does not cost one PHP request per photo
+        try {
+            $existing = array_flip(r2ListKeys(dirname(portfolioPreviewKey($collection['id'], 'x')) . '/'));
+        } catch (Throwable $e) {
+            error_log('Portfolio preview list failed: ' . $e->getMessage());
+            $existing = [];
+        }
+        $photos = array_map(function (array $photo) use ($collection, $existing) {
+            $key = portfolioPreviewKey($collection['id'], $photo['id']);
+            return publicPhoto($photo) + ['previewUrl' => isset($existing[$key]) ? r2GetUrl($key) : null];
+        }, $stmt->fetchAll(PDO::FETCH_ASSOC));
 
         echo json_encode([
             'status' => 'OK',
-            'photographer' => ['name' => $user['name'], 'username' => $user['username']],
+            'photographer' => ['name' => $user['name'], 'username' => $user['username']] + $branding,
             'collection' => ['id' => $collection['id'], 'title' => $collection['portfolioTitle'], 'photos' => $photos],
         ]);
         exit;
@@ -163,14 +154,19 @@ try {
     $stmt = $pdo->prepare('SELECT id, storagePath, thumbnailPath FROM `EditedPhoto` WHERE id = ? AND collectionId = ? LIMIT 1');
     $stmt->execute([$photoId, $collection['id']]);
     $photo = $stmt->fetch(PDO::FETCH_ASSOC);
-    $key = $photo ? ensurePortfolioPreview($collection['id'], $photo) : null;
-    if ($key === null) {
+    if (!$photo) {
+        publicNotFound();
+    }
+
+    $key = ensurePortfolioPreview($collection['id'], $photo, !isset($_GET['grid']));
+    if ($key === null && !$photo['thumbnailPath']) {
         publicNotFound();
     }
 
     header_remove('Content-Type');
-    header('Cache-Control: public, max-age=3600');
-    header('Location: ' . r2GetUrl($key), true, 302);
+    // The thumbnail is only a stand-in, so it must not be remembered
+    header('Cache-Control: ' . ($key !== null ? 'public, max-age=3600' : 'no-store'));
+    header('Location: ' . r2GetUrl($key ?? $photo['thumbnailPath']), true, 302);
 
 } catch (Throwable $e) {
     error_log('Public profile error: ' . $e->getMessage());

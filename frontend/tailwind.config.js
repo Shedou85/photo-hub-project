@@ -52,6 +52,10 @@ export default {
         'surface-darker': '#0d0f14',
         'surface-darkest': '#080a0f',
         'surface-dark-alt': '#1a1f35',
+        // Public photographer pages: greys without a tint, so they do not shift photo colors
+        'viewer': '#1b1b1b',
+        'viewer-raised': '#2a2a2a',
+        'viewer-muted': '#b8b8b8',
         // App background
         'surface-light': '#f5f6fa',
         // Sidebar text colors

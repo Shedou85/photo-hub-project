@@ -216,6 +216,21 @@ function r2Exists(string $objectKey): bool
 }
 
 /**
+ * Lists the object keys that start with a prefix (first 1000).
+ *
+ * @return string[]
+ */
+function r2ListKeys(string $prefix): array
+{
+    $result = getR2Client()->listObjectsV2([
+        'Bucket' => getR2Config()['bucket'],
+        'Prefix' => $prefix,
+    ]);
+
+    return array_column($result['Contents'] ?? [], 'Key');
+}
+
+/**
  * Key of the reduced-size preview shown in public portfolio galleries.
  * Created on first view, so the object may not exist.
  */

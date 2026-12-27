@@ -974,6 +974,12 @@
     "close": "Close",
     "previous": "Previous photo",
     "next": "Next photo",
+    "photosLink": "View all photos ({{count}})",
+    "about": "About me",
+    "contactTitle": "Get in touch",
+    "visitWebsite": "Visit website",
+    "counter": "{{current}} of {{total}}",
+    "retry": "Try again",
     "errors": {
       "USERNAME_REQUIRED": "Enter an address.",
       "USERNAME_INVALID": "Invalid address: use 3–50 lowercase letters, numbers and hyphens.",

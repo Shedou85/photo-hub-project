@@ -1,11 +1,18 @@
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import clsx from 'clsx';
 import SEO from '../components/SEO';
-import PublicPageStatus from '../components/PublicPageStatus';
-import OptimizedImage from '../components/primitives/OptimizedImage';
+import LanguageSwitcher from '../components/LanguageSwitcher';
+import AlbumSpread from '../components/public/AlbumSpread';
+import PortfolioPhoto from '../components/public/PortfolioPhoto';
+import ProfileLinks from '../components/public/ProfileLinks';
+import PublicFooter from '../components/public/PublicFooter';
+import PublicPageStatus from '../components/public/PublicPageStatus';
 import { usePublicData } from '../hooks/usePublicData';
+import { displayFont } from '../utils/displayFont';
+import { portfolioPreviewUrl } from '../utils/photoUrl';
 
-const LINK_CLASSES = 'px-4 py-2 rounded-lg text-sm bg-white/[0.06] border border-white/10 text-white/70 hover:bg-white/[0.1] hover:text-white transition-colors truncate max-w-full';
+const CONTAINER_CLASSES = 'w-full max-w-[1400px] mx-auto px-4 sm:px-8';
 
 function PublicProfilePage() {
   const { username } = useParams();
@@ -16,84 +23,109 @@ function PublicProfilePage() {
 
   const { profile, collections } = data;
   const name = profile.name || profile.username;
-  const details = [profile.specialties, profile.location].filter(Boolean).join(' · ');
+  const headingFont = displayFont(profile.fontFamily);
+  const [newest] = collections;
+  const heroPhoto = newest?.photos[0];
+  const hasLinks = Boolean(profile.websiteUrl || profile.instagramUrl);
+  const facts = [
+    [t('publicProfile.specialties'), profile.specialties],
+    [t('publicProfile.location'), profile.location],
+  ].filter(([, value]) => value);
+
+  // The opening photo is not repeated below when the album has enough others
+  const spreadPhotos = (collection) =>
+    collection === newest && collection.photos.length > 3 ? collection.photos.slice(1) : collection.photos;
 
   return (
-    <div className="min-h-screen bg-surface-darker font-sans">
+    <div className="min-h-screen bg-viewer font-sans text-white">
       <SEO
         title={`${name} – ${t('publicProfile.seoSuffix')}`}
-        description={profile.tagline || profile.bio?.slice(0, 155) || details || undefined}
+        description={profile.tagline || profile.bio?.slice(0, 155) || profile.specialties || undefined}
         path={`/${profile.username}`}
-        image={collections[0]?.coverUrl || undefined}
+        image={heroPhoto ? portfolioPreviewUrl(profile.username, newest.id, heroPhoto.id) : undefined}
       />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <header className="mb-12 text-center flex flex-col items-center">
-          {profile.logoUrl && (
-            <img src={profile.logoUrl} alt="" className="max-h-20 max-w-[220px] object-contain mb-6" />
-          )}
-          <h1 className="text-3xl sm:text-4xl font-bold text-white break-words max-w-full">{name}</h1>
-          <span
-            className="block w-12 h-1 rounded-full mt-4 bg-indigo-500"
-            style={profile.accentColor ? { backgroundColor: profile.accentColor } : undefined}
-          />
-          {profile.tagline && <p className="mt-4 text-lg text-white/70">{profile.tagline}</p>}
-          {details && <p className="mt-2 text-sm text-white/50">{details}</p>}
-          {profile.bio && (
-            <p className="mt-5 text-white/60 leading-relaxed max-w-2xl whitespace-pre-line break-words">{profile.bio}</p>
-          )}
-          {(profile.websiteUrl || profile.instagramUrl) && (
-            <div className="mt-6 flex flex-wrap justify-center gap-3 max-w-full">
-              {profile.websiteUrl && (
-                <a href={profile.websiteUrl} target="_blank" rel="noopener noreferrer nofollow" className={LINK_CLASSES}>
-                  {profile.websiteUrl.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
-                </a>
-              )}
-              {profile.instagramUrl && (
-                <a href={profile.instagramUrl} target="_blank" rel="noopener noreferrer nofollow" className={LINK_CLASSES}>
-                  Instagram
-                </a>
-              )}
-            </div>
-          )}
-        </header>
-
-        <h2 className="text-white/60 uppercase tracking-[0.05em] text-xs font-semibold mb-4">
-          {t('publicProfile.portfolio')}
-        </h2>
-        {collections.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {collections.map((collection) => (
-              <Link
-                key={collection.id}
-                to={`/${profile.username}/${collection.id}`}
-                className="group block rounded-xl overflow-hidden bg-white/[0.04] border border-white/10 hover:border-white/25 transition-colors"
-              >
-                <OptimizedImage
-                  src={collection.coverUrl}
-                  alt=""
-                  containerClassName="aspect-[4/3]"
-                  className="w-full h-full object-cover group-hover:scale-105"
-                />
-                <div className="px-4 py-3">
-                  <h3 className="text-white font-medium truncate">{collection.title}</h3>
-                  <p className="text-white/50 text-xs mt-1">
-                    {t('publicProfile.photoCount', { count: collection.photoCount })}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <p className="text-center py-16 text-white/50 text-sm">{t('publicProfile.noPortfolio')}</p>
+      <header className={clsx('relative flex flex-col overflow-hidden', heroPhoto && 'min-h-[min(92svh,1000px)]')}>
+        {heroPhoto && (
+          <>
+            <PortfolioPhoto
+              username={profile.username}
+              collectionId={newest.id}
+              photo={heroPhoto}
+              sizes="100vw"
+              priority
+            />
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.45)_0%,transparent_22%,transparent_40%,rgba(0,0,0,0.8)_100%)]" />
+          </>
         )}
 
-        <footer className="mt-16 pt-6 border-t border-white/[0.06] text-center">
-          <Link to="/" className="text-xs text-white/50 hover:text-white/70 transition-colors">
-            {t('publicProfile.poweredBy')}
-          </Link>
-        </footer>
+        <div className={clsx(CONTAINER_CLASSES, 'relative flex items-start justify-between gap-6 pt-5 sm:pt-7')}>
+          {profile.logoUrl ? (
+            <img src={profile.logoUrl} alt="" className="max-h-14 sm:max-h-16 max-w-[180px] object-contain object-left" />
+          ) : <span />}
+          <LanguageSwitcher className="!bg-black/50" />
+        </div>
+
+        <div className={clsx(CONTAINER_CLASSES, 'relative mt-auto pt-24 pb-10 sm:pb-14')}>
+          <h1 className={clsx('text-[clamp(2.75rem,9vw,7rem)] leading-[0.98] break-words [text-wrap:balance]', headingFont)}>
+            {name}
+          </h1>
+          {profile.tagline && (
+            <p className="mt-4 text-lg sm:text-xl text-white/90 max-w-[40ch] break-words">{profile.tagline}</p>
+          )}
+          {hasLinks && <div className="mt-7"><ProfileLinks profile={profile} /></div>}
+        </div>
+      </header>
+
+      <main>
+        {(profile.bio || facts.length > 0) && (
+          <section aria-label={t('publicProfile.about')} className={clsx(CONTAINER_CLASSES, 'pt-14 sm:pt-20 grid gap-10 md:grid-cols-3')}>
+            {profile.bio && (
+              <p className="md:col-span-2 text-lg sm:text-xl !leading-relaxed text-white/90 max-w-[62ch] whitespace-pre-line break-words">
+                {profile.bio}
+              </p>
+            )}
+            {facts.length > 0 && (
+              <dl className="space-y-5 min-w-0">
+                {facts.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-sm text-viewer-muted">{label}</dt>
+                    <dd className="mt-1 text-white break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        )}
+
+        <section className={clsx(CONTAINER_CLASSES, 'pt-16 sm:pt-24')}>
+          <h2 className={clsx('text-2xl sm:text-3xl mb-6 sm:mb-8', headingFont)}>{t('publicProfile.portfolio')}</h2>
+          {collections.length > 0 ? (
+            <div className="space-y-14 sm:space-y-24">
+              {collections.map((collection) => (
+                <AlbumSpread
+                  key={collection.id}
+                  username={profile.username}
+                  collection={collection}
+                  photos={spreadPhotos(collection)}
+                  titleClassName={headingFont}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-viewer-muted">{t('publicProfile.noPortfolio')}</p>
+          )}
+        </section>
+
+        {hasLinks && collections.length > 0 && (
+          <section className={clsx(CONTAINER_CLASSES, 'pt-20 sm:pt-32')}>
+            <h2 className={clsx('text-3xl sm:text-4xl mb-6', headingFont)}>{t('publicProfile.contactTitle')}</h2>
+            <ProfileLinks profile={profile} />
+          </section>
+        )}
       </main>
+
+      <PublicFooter />
     </div>
   );
 }

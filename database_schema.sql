@@ -36,6 +36,7 @@ CREATE TABLE `User` (
   `websiteUrl` VARCHAR(191) NULL,
   `brandingLogoUrl` VARCHAR(191) NULL,
   `brandingColor` VARCHAR(20) NULL,
+  `brandingSettings` LONGTEXT NULL,
   `plan` ENUM('FREE_TRIAL', 'STANDARD', 'PRO') NOT NULL DEFAULT 'FREE_TRIAL',
   `collectionsCreatedCount` INT NOT NULL DEFAULT 0,
   `username` VARCHAR(50) NULL,

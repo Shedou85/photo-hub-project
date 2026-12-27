@@ -82,6 +82,23 @@ try {
         ],
     ]);
 
+    // Prepare the gallery photos after the answer is sent, so the first visitor
+    // does not wait. Whatever does not fit in the time limit is made on first view.
+    $finish = current(array_filter(['fastcgi_finish_request', 'litespeed_finish_request'], 'function_exists'));
+    if ($method === 'PATCH' && $isPublic && $finish) {
+        session_write_close();
+        ignore_user_abort(true);
+        set_time_limit(300);
+        $finish();
+
+        require_once __DIR__ . '/../helpers/portfolio-preview.php';
+        $stmt = $pdo->prepare('SELECT id, storagePath FROM `EditedPhoto` WHERE collectionId = ? ORDER BY filename, id');
+        $stmt->execute([$collectionId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $photo) {
+            ensurePortfolioPreview($collectionId, $photo, true);
+        }
+    }
+
 } catch (Throwable $e) {
     error_log('Collection portfolio error: ' . $e->getMessage());
     http_response_code(500);

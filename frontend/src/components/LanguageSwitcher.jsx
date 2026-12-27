@@ -35,7 +35,7 @@ export default function LanguageSwitcher({ className }) {
             aria-checked={isActive}
             onClick={() => i18n.changeLanguage(lang.value)}
             className={`relative z-10 px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer bg-transparent border-none transition-colors duration-200 ${
-              isActive ? 'text-white' : 'text-white/40 hover:text-white/60'
+              isActive ? 'text-white' : 'text-white/70 hover:text-white'
             }`}
           >
             {lang.label}
