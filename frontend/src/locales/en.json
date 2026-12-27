@@ -20,7 +20,7 @@
       "headline1": "Deliver your",
       "headline2": "best work.",
       "subtext": "PixelForge gives professional photographers a seamless way to organize, share, and deliver photo collections to clients.",
-      "cta": "Get started free",
+      "cta": "Start now",
       "emailPlaceholder": "Enter your email",
       "ctaSecondary": "See features",
       "trustNoCreditCard": "No credit card required",
@@ -28,7 +28,7 @@
       "trustCancelAnytime": "Cancel anytime",
       "socialProof": "Join photographers already using PixelForge",
       "ctaBannerReady": "Ready to get started?",
-      "ctaBannerBtn": "Sign up for free",
+      "ctaBannerBtn": "Start now",
       "ctaBannerPortfolio": "Create your first gallery and deliver photos like a pro.",
       "ctaBannerFaq": "Still have questions? Try it free — no commitment required."
     },
@@ -125,7 +125,7 @@
       "terms": "Terms of Service",
       "getStarted": "Get Started",
       "getStartedDesc": "All features are free. No credit card required.",
-      "getStartedBtn": "Create Free Account",
+      "getStartedBtn": "Start now",
       "madeWith": "Made with",
       "forPhotographers": "for photographers"
     }

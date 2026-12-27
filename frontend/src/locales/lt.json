@@ -20,7 +20,7 @@
       "headline1": "Pristatykite savo",
       "headline2": "geriausius darbus.",
       "subtext": "PixelForge suteikia profesionaliems fotografams paprastą būdą organizuoti, dalytis ir pristatyti nuotraukų kolekcijas klientams.",
-      "cta": "Pradėti nemokamai",
+      "cta": "Pradėti dabar",
       "emailPlaceholder": "Įveskite el. paštą",
       "ctaSecondary": "Žiūrėti funkcijas",
       "trustNoCreditCard": "Nereikia kortelės",
@@ -28,7 +28,7 @@
       "trustCancelAnytime": "Atšaukykite bet kada",
       "socialProof": "Prisijunkite prie fotografų, kurie jau naudoja PixelForge",
       "ctaBannerReady": "Pasiruošę pradėti?",
-      "ctaBannerBtn": "Registruotis nemokamai",
+      "ctaBannerBtn": "Pradėti dabar",
       "ctaBannerPortfolio": "Sukurkite savo pirmą galeriją ir pristatykite nuotraukas profesionaliai.",
       "ctaBannerFaq": "Vis dar turite klausimų? Išbandykite nemokamai — jokių įsipareigojimų."
     },
@@ -125,7 +125,7 @@
       "terms": "Naudojimo sąlygos",
       "getStarted": "Pradėkite",
       "getStartedDesc": "Visos funkcijos nemokamos. Banko kortelės nereikia.",
-      "getStartedBtn": "Sukurti nemokamą paskyrą",
+      "getStartedBtn": "Pradėti dabar",
       "madeWith": "Sukurta su",
       "forPhotographers": "fotografams"
     }
