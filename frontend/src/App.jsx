@@ -22,6 +22,7 @@ const DeliveryPage = lazy(() => import('./pages/DeliveryPage'));
 const CollectionsListPage = lazy(() => import('./pages/CollectionsListPage'));
 const CollectionDetailsPage = lazy(() => import('./pages/CollectionDetailsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const PublicProfileSettingsPage = lazy(() => import('./pages/PublicProfileSettingsPage'));
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -105,6 +106,7 @@ function App() {
 
       <Route element={<ProtectedRoute><ResponsiveLayout /></ProtectedRoute>}>
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/public-profile" element={<PublicProfileSettingsPage />} />
         <Route path="/collections" element={<CollectionsListPage />} />
         <Route path="/collection/:id" element={<CollectionDetailsPage />} />
         <Route path="/payments" element={<PaymentsPage />} />

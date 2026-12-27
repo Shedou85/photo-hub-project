@@ -2,8 +2,13 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from './primitives/Button';
 
-function CreateCollectionModal({ onClose, onSubmit, disabled = false }) {
+/**
+ * New collection: either for a client to choose photos from, or a finished one
+ * that goes straight to the public profile.
+ */
+function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialReady = false }) {
   const { t } = useTranslation();
+  const [isReady, setIsReady] = useState(initialReady);
   const [name, setName] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
@@ -26,8 +31,9 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false }) {
     try {
       await onSubmit({
         name: name.trim(),
-        clientName: clientName.trim() || null,
-        clientEmail: clientEmail.trim() || null,
+        clientName: (!isReady && clientName.trim()) || null,
+        clientEmail: (!isReady && clientEmail.trim()) || null,
+        isPortfolioOnly: isReady,
       });
     } catch {
       // Error is handled by the caller via toast
@@ -65,6 +71,27 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false }) {
         {/* Content */}
         <form onSubmit={handleSubmit}>
           <div className="px-6 py-5 space-y-4">
+            <fieldset className="border-0 p-0 m-0 space-y-2">
+              <legend className="p-0 mb-1.5 text-sm font-semibold text-white/60">{t('collections.typeLabel')}</legend>
+              {[false, true].map((ready) => (
+                <label
+                  key={String(ready)}
+                  className="flex gap-3 px-4 py-3 rounded-lg border border-white/[0.12] cursor-pointer transition-colors hover:bg-white/[0.04] has-[:checked]:border-indigo-400 has-[:checked]:bg-indigo-500/15"
+                >
+                  <input
+                    type="radio"
+                    name="collection-type"
+                    checked={isReady === ready}
+                    onChange={() => setIsReady(ready)}
+                    className="mt-0.5 w-4 h-4 shrink-0 accent-indigo-500"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-white">{t(ready ? 'collections.typeReady' : 'collections.typeClient')}</span>
+                    <span className="block mt-0.5 text-xs text-white/60">{t(ready ? 'collections.typeReadyDesc' : 'collections.typeClientDesc')}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             <div>
               <label htmlFor="modal-collection-name" className="block mb-1.5 text-sm font-semibold text-white/60">
                 {t('collections.nameLabel')}
@@ -80,6 +107,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false }) {
                 placeholder={t('collections.nameLabel')}
               />
             </div>
+            {!isReady && (<>
             <div>
               <label htmlFor="modal-client-name" className="block mb-1.5 text-sm font-semibold text-white/60">
                 {t('collections.clientNameLabel')} <span className="font-normal text-white/30">({t('collections.optional')})</span>
@@ -106,6 +134,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false }) {
                 placeholder={t('collections.clientEmailPlaceholder')}
               />
             </div>
+            </>)}
           </div>
 
           {/* Footer */}

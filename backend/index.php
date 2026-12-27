@@ -242,6 +242,10 @@ switch ($requestUri) {
         require_once __DIR__ . '/profile/public-settings.php';
         break;
 
+    case '/profile/portrait':
+        require_once __DIR__ . '/profile/portrait.php';
+        break;
+
     case '/profile/branding/logo':
         if ($requestMethod == 'POST') {
             require_once __DIR__ . '/profile/branding-logo.php';

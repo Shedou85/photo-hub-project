@@ -1,7 +1,8 @@
 <?php
 /**
- * GET   /profile/public — the logged-in photographer's public profile settings
- * PATCH /profile/public — save them (the whole form is sent every time)
+ * GET   /profile/public — everything on the photographer's public profile, and the
+ *                         delivered collections that can be shown on it
+ * PATCH /profile/public — save the profile; fields that are not sent stay as they are
  *
  * Errors carry a code (e.g. USERNAME_TAKEN) that the frontend translates.
  */
@@ -9,6 +10,8 @@
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
 require_once __DIR__ . '/../helpers/username.php';
+require_once __DIR__ . '/../helpers/profile-fields.php';
+require_once __DIR__ . '/../helpers/r2.php';
 
 header('Content-Type: application/json');
 
@@ -27,6 +30,32 @@ function publicProfileText(array $data, string $field, int $maxLength): ?string 
         failPublicProfile(400, 'FIELD_TOO_LONG');
     }
     return trim($value) !== '' ? trim($value) : null;
+}
+
+/**
+ * Session types from the form as JSON, without the rows left empty.
+ */
+function publicProfileSessionTypes(mixed $rows): string {
+    if (!is_array($rows)) {
+        failPublicProfile(400, 'FIELD_TOO_LONG');
+    }
+    $types = [];
+    foreach ($rows as $row) {
+        $row = is_array($row) ? $row : [];
+        $title = publicProfileText($row, 'title', 80);
+        $description = publicProfileText($row, 'description', 300);
+        if ($title === null && $description === null) {
+            continue;
+        }
+        if ($title === null) {
+            failPublicProfile(400, 'SESSION_TITLE_REQUIRED');
+        }
+        $types[] = ['title' => $title, 'description' => $description ?? ''];
+    }
+    if (count($types) > MAX_SESSION_TYPES) {
+        failPublicProfile(400, 'TOO_MANY_SESSIONS');
+    }
+    return json_encode($types, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 }
 
 if (!startSessionWithTimeout() || !isset($_SESSION['user_id'])) {
@@ -65,35 +94,49 @@ try {
             }
         }
 
-        // Only http(s) links: these are rendered as href on a public page
-        $websiteUrl = publicProfileText($data, 'websiteUrl', 191);
-        if ($websiteUrl !== null
-            && (!preg_match('#^https?://#i', $websiteUrl) || !filter_var($websiteUrl, FILTER_VALIDATE_URL))) {
-            failPublicProfile(400, 'WEBSITE_INVALID');
+        $columns = ['username' => $username, 'isProfilePublic' => $isPublic ? 1 : 0];
+
+        foreach (['name' => 100, 'bio' => 1000, 'profileTagline' => 160, 'location' => 120] as $field => $maxLength) {
+            if (array_key_exists($field, $data)) {
+                $columns[$field] = publicProfileText($data, $field, $maxLength);
+            }
         }
-        $instagramUrl = publicProfileText($data, 'instagramUrl', 191);
-        if ($instagramUrl !== null && !preg_match('#^https://(www\.)?instagram\.com/[A-Za-z0-9._]+/?$#', $instagramUrl)) {
-            failPublicProfile(400, 'INSTAGRAM_INVALID');
+        if (array_key_exists('name', $data) && $columns['name'] === null) {
+            failPublicProfile(400, 'NAME_REQUIRED');
         }
 
-        $stmt = $pdo->prepare(
-            'UPDATE `User`
-             SET username = ?, isProfilePublic = ?, profileTagline = ?, specialties = ?,
-                 location = ?, websiteUrl = ?, instagramUrl = ?, updatedAt = ?
-             WHERE id = ?'
-        );
+        // Each function returns the value to store, or null when it cannot be used
+        $contacts = [
+            'websiteUrl' => ['normalizeWebsiteUrl', 'WEBSITE_INVALID'],
+            'instagramUrl' => ['normalizeInstagramUrl', 'INSTAGRAM_INVALID'],
+            'facebookUrl' => ['normalizeFacebookUrl', 'FACEBOOK_INVALID'],
+            'contactEmail' => [fn(string $value) => filter_var($value, FILTER_VALIDATE_EMAIL) ?: null, 'EMAIL_INVALID'],
+            'contactPhone' => [fn(string $value) => isPhoneValid($value) ? $value : null, 'PHONE_INVALID'],
+        ];
+        foreach ($contacts as $field => [$normalize, $errorCode]) {
+            if (!array_key_exists($field, $data)) {
+                continue;
+            }
+            $value = publicProfileText($data, $field, $field === 'contactPhone' ? 30 : 500);
+            $columns[$field] = $value !== null ? $normalize($value) : null;
+            if ($value !== null && ($columns[$field] === null || strlen($columns[$field]) > 191)) {
+                failPublicProfile(400, $errorCode);
+            }
+        }
+
+        if (array_key_exists('languages', $data)) {
+            $chosen = is_array($data['languages']) ? $data['languages'] : [];
+            $columns['languages'] = implode(',', array_intersect(PROFILE_LANGUAGES, $chosen)) ?: null;
+        }
+        if (array_key_exists('sessionTypes', $data)) {
+            $columns['sessionTypes'] = publicProfileSessionTypes($data['sessionTypes']);
+        }
+
+        $columns['updatedAt'] = date('Y-m-d H:i:s.v');
+        $assignments = implode(', ', array_map(fn(string $column) => "`{$column}` = ?", array_keys($columns)));
         try {
-            $stmt->execute([
-                $username,
-                $isPublic ? 1 : 0,
-                publicProfileText($data, 'profileTagline', 160),
-                publicProfileText($data, 'specialties', 255),
-                publicProfileText($data, 'location', 120),
-                $websiteUrl,
-                $instagramUrl,
-                date('Y-m-d H:i:s.v'),
-                $userId,
-            ]);
+            $pdo->prepare("UPDATE `User` SET {$assignments} WHERE id = ?")
+                ->execute([...array_values($columns), $userId]);
         } catch (PDOException $e) {
             // Two people saved the same username at the same moment
             if ($e->getCode() === '23000') {
@@ -104,7 +147,8 @@ try {
     }
 
     $stmt = $pdo->prepare(
-        'SELECT name, username, isProfilePublic, profileTagline, specialties, location, websiteUrl, instagramUrl
+        'SELECT name, bio, username, isProfilePublic, profileTagline, specialties, location, websiteUrl,
+                instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes, portraitPath
          FROM `User` WHERE id = ? LIMIT 1'
     );
     $stmt->execute([$userId]);
@@ -116,9 +160,32 @@ try {
     $profile['isProfilePublic'] = (bool) $profile['isProfilePublic'];
     $profile['suggestedUsername'] = $profile['username']
         ?? generateUniqueUsername($pdo, (string) $profile['name'], $userId);
-    unset($profile['name']);
+    $profile['languages'] = readLanguages($profile['languages']);
+    $profile['sessionTypes'] = readSessionTypes($profile['sessionTypes'], $profile['specialties']);
+    $profile['portraitUrl'] = $profile['portraitPath'] ? r2GetUrl($profile['portraitPath']) : null;
+    unset($profile['specialties'], $profile['portraitPath']);
 
-    echo json_encode(['status' => 'OK', 'profile' => $profile]);
+    $stmt = $pdo->prepare(
+        "SELECT c.id, c.name, c.isPublicPortfolio, c.portfolioTitle, COUNT(e.id) AS photoCount,
+                (SELECT f.thumbnailPath FROM `EditedPhoto` f
+                 WHERE f.collectionId = c.id ORDER BY f.filename, f.id LIMIT 1) AS thumbnailPath
+         FROM `Collection` c
+         JOIN `EditedPhoto` e ON e.collectionId = c.id
+         WHERE c.userId = ? AND c.status IN ('DELIVERED', 'DOWNLOADED')
+         GROUP BY c.id, c.name, c.isPublicPortfolio, c.portfolioTitle, c.createdAt
+         ORDER BY c.createdAt DESC, c.id"
+    );
+    $stmt->execute([$userId]);
+    $collections = array_map(fn(array $row) => [
+        'id' => $row['id'],
+        'name' => $row['name'],
+        'isPublic' => (bool) $row['isPublicPortfolio'],
+        'title' => $row['portfolioTitle'] ?? '',
+        'photoCount' => (int) $row['photoCount'],
+        'thumbnailUrl' => $row['thumbnailPath'] ? r2GetUrl($row['thumbnailPath']) : null,
+    ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+
+    echo json_encode(['status' => 'OK', 'profile' => $profile, 'collections' => $collections]);
 
 } catch (Throwable $e) {
     error_log('Public profile settings error: ' . $e->getMessage());

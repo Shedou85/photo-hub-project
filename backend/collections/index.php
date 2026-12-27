@@ -67,7 +67,7 @@ try {
         $dataStmt = $pdo->prepare("
             SELECT c.id, c.name, c.status, c.clientName, c.clientEmail, c.shareId,
                    c.coverPhotoId, c.autoArchiveAt, c.archivedAt, c.deleteAt,
-                   c.createdAt, c.updatedAt,
+                   c.createdAt, c.updatedAt, c.isPortfolioOnly,
                    CASE
                      WHEN c.status IN ('DELIVERED','DOWNLOADED','ARCHIVED') AND ep_cover.coverPath IS NOT NULL
                        THEN ep_cover.coverPath
@@ -131,6 +131,9 @@ try {
         $name = $data['name'] ?? null;
         $clientName = $data['clientName'] ?? null;
         $clientEmail = $data['clientEmail'] ?? null;
+        // A finished collection for the public profile: no client, no selection step
+        $isPortfolioOnly = ($data['isPortfolioOnly'] ?? false) === true;
+        $status = $isPortfolioOnly ? 'DELIVERED' : 'DRAFT';
 
         if (empty($name)) {
             http_response_code(400);
@@ -212,10 +215,15 @@ try {
         $currentDateTime = date('Y-m-d H:i:s.v');
 
         $stmt = $pdo->prepare("
-            INSERT INTO `Collection` (id, name, clientName, clientEmail, userId, createdAt, updatedAt, shareId)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO `Collection` (id, name, clientName, clientEmail, userId, createdAt, updatedAt, shareId, status, isPortfolioOnly, portfolioTitle)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$collectionId, $name, $clientName, $clientEmail, $userId, $currentDateTime, $currentDateTime, $shareId]);
+        $stmt->execute([
+            $collectionId, $name, $clientName, $clientEmail, $userId, $currentDateTime, $currentDateTime, $shareId,
+            $status, $isPortfolioOnly ? 1 : 0,
+            // The name is a suggested public title here, because it was not given for a client
+            $isPortfolioOnly ? mb_substr($name, 0, 120) : null,
+        ]);
 
         $pdo->prepare("UPDATE `User` SET collectionsCreatedCount = collectionsCreatedCount + 1 WHERE id = ?")->execute([$userId]);
 
@@ -226,7 +234,7 @@ try {
                 "id" => $collectionId,
                 "name" => $name,
                 "shareId" => $shareId,
-                "status" => "DRAFT",
+                "status" => $status,
                 "createdAt" => $currentDateTime,
                 "updatedAt" => $currentDateTime
             ]

@@ -7,8 +7,8 @@ import FeedbackModal from './primitives/FeedbackModal';
 /**
  * Mobile bottom tab navigation bar.
  *
- * Fixed position bottom navigation with 3 core actions (Collections, Profile, Payments).
- * Touch targets are 56x56px (exceeds WCAG 48px minimum for mobile).
+ * Fixed position bottom navigation with the main pages.
+ * Items share the width equally and are 56px high.
  * iOS safe area padding applied via env(safe-area-inset-bottom) for home indicator.
  *
  * Uses 24px SVG icons (NOT emoji for cross-platform consistency).
@@ -44,6 +44,16 @@ const BottomNavigation = () => {
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <circle cx="12" cy="7" r="4" />
+        </svg>
+      ),
+    },
+    {
+      to: '/public-profile',
+      label: t('nav.publicProfileShort'),
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.5 2.5 3.75 5.5 3.75 9S14.5 18.5 12 21c-2.5-2.5-3.75-5.5-3.75-9S9.5 5.5 12 3Z" />
         </svg>
       ),
     },
@@ -110,10 +120,10 @@ const BottomNavigation = () => {
               <button
                 key={label}
                 onClick={onClick}
-                className="flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[56px] px-3 py-2 rounded-lg transition-all duration-200 text-white/50 hover:bg-white/[0.05] bg-transparent border-none cursor-pointer"
+                className="flex flex-col items-center justify-center gap-1 flex-1 min-w-0 min-h-[56px] px-0.5 py-2 rounded-lg transition-all duration-200 text-white/50 hover:bg-white/[0.05] bg-transparent border-none cursor-pointer"
               >
                 {icon}
-                <span className="text-[10px] font-semibold uppercase tracking-wider">{label}</span>
+                <span className="text-[10px] font-semibold max-w-full truncate">{label}</span>
               </button>
             );
           }
@@ -123,14 +133,14 @@ const BottomNavigation = () => {
               key={to}
               to={to}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[56px] px-3 py-2 rounded-lg transition-all duration-200 no-underline${
+              className={`flex flex-col items-center justify-center gap-1 flex-1 min-w-0 min-h-[56px] px-0.5 py-2 rounded-lg transition-all duration-200 no-underline${
                 isActive
                   ? ' text-indigo-400 bg-indigo-500/[0.1]'
                   : ' text-white/50 hover:bg-white/[0.05]'
               }`}
             >
               {icon}
-              <span className="text-[10px] font-semibold uppercase tracking-wider">
+              <span className="text-[10px] font-semibold max-w-full truncate">
                 {label}
               </span>
             </Link>

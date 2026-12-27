@@ -8,13 +8,15 @@
  *     with ?grid it never waits and may redirect to the small thumbnail instead
  *
  * Everything that is not public answers 404, so nobody can tell whether it exists.
- * Never return client data, collection names, file names, email or plan from here.
+ * Never return client data, collection names, file names, the account email or the plan
+ * from here. contactEmail and contactPhone are what the photographer typed in to be public.
  */
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/r2.php';
 require_once __DIR__ . '/../helpers/portfolio-preview.php';
+require_once __DIR__ . '/../helpers/profile-fields.php';
 
 // Photos per collection on the profile page: the opening photo and an album spread
 const PROFILE_PHOTOS_PER_COLLECTION = 4;
@@ -55,7 +57,8 @@ try {
 
     $stmt = $pdo->prepare(
         "SELECT id, name, username, bio, profileTagline, specialties, location, websiteUrl,
-                instagramUrl, brandingColor, brandingLogoUrl, brandingSettings, plan
+                instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes,
+                portraitPath, brandingColor, brandingLogoUrl, brandingSettings, plan
          FROM `User`
          WHERE username = ? AND isProfilePublic = 1 AND status = 'ACTIVE' LIMIT 1"
     );
@@ -105,10 +108,15 @@ try {
                 'username' => $user['username'],
                 'bio' => $user['bio'],
                 'tagline' => $user['profileTagline'],
-                'specialties' => $user['specialties'],
+                'sessionTypes' => readSessionTypes($user['sessionTypes'], $user['specialties']),
+                'languages' => readLanguages($user['languages']),
+                'portraitUrl' => $user['portraitPath'] ? r2GetUrl($user['portraitPath']) : null,
                 'location' => $user['location'],
                 'websiteUrl' => $user['websiteUrl'],
                 'instagramUrl' => $user['instagramUrl'],
+                'facebookUrl' => $user['facebookUrl'],
+                'contactEmail' => $user['contactEmail'],
+                'contactPhone' => $user['contactPhone'],
                 'logoUrl' => $showLogo ? r2GetUrl($user['brandingLogoUrl']) : null,
             ] + $branding,
             'collections' => array_values($collections),

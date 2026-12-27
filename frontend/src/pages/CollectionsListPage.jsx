@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -19,6 +19,8 @@ const PAGE_SIZE = 12;
 
 function CollectionsListPage() {
   const navigate = useNavigate();
+  // The public profile page opens this one with { createReady: true }
+  const createReady = useLocation().state?.createReady === true;
   const { t } = useTranslation();
   const { user } = useAuth();
   const [collections, setCollections] = useState([]);
@@ -28,7 +30,7 @@ function CollectionsListPage() {
   const [fadingId, setFadingId] = useState(null);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(createReady);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [archiveFilter, setArchiveFilter] = useState('active');
   const [search, setSearch] = useState('');
@@ -101,8 +103,8 @@ function CollectionsListPage() {
     fetchCollections();
   }, [fetchCollections]);
 
-  const handleCreateCollection = async ({ name, clientName, clientEmail }) => {
-    const createPromise = api.post('/collections', { name, clientName, clientEmail }).then(({ data, error: postError }) => {
+  const handleCreateCollection = async (collection) => {
+    const createPromise = api.post('/collections', collection).then(({ data, error: postError }) => {
       if (!postError && data?.status === "OK") {
         setShowCreateModal(false);
         navigate(`/collection/${data.collection.id}`);
@@ -440,6 +442,7 @@ function CollectionsListPage() {
                 createdAt={collection.createdAt}
                 photoCount={collection.photoCount ?? 0}
                 status={collection.status}
+                isPortfolioOnly={Boolean(Number(collection.isPortfolioOnly))}
                 deleteAt={collection.deleteAt}
                 coverImageUrl={collection.coverPhotoPath ? photoUrl(collection.coverPhotoPath) : null}
                 actions={
@@ -470,6 +473,7 @@ function CollectionsListPage() {
           onClose={() => setShowCreateModal(false)}
           onSubmit={handleCreateCollection}
           disabled={atLimit}
+          initialReady={createReady}
         />
       )}
 

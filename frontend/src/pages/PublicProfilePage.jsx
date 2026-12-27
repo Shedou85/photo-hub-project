@@ -3,9 +3,12 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import SEO from '../components/SEO';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import AboutSection from '../components/public/AboutSection';
 import AlbumSpread from '../components/public/AlbumSpread';
+import ContactSection from '../components/public/ContactSection';
+import LinkButtons from '../components/public/LinkButtons';
+import { directContacts, externalLinks } from '../components/public/contactLinks';
 import PortfolioPhoto from '../components/public/PortfolioPhoto';
-import ProfileLinks from '../components/public/ProfileLinks';
 import PublicFooter from '../components/public/PublicFooter';
 import PublicPageStatus from '../components/public/PublicPageStatus';
 import { usePublicData } from '../hooks/usePublicData';
@@ -26,11 +29,8 @@ function PublicProfilePage() {
   const headingFont = displayFont(profile.fontFamily);
   const [newest] = collections;
   const heroPhoto = newest?.photos[0];
-  const hasLinks = Boolean(profile.websiteUrl || profile.instagramUrl);
-  const facts = [
-    [t('publicProfile.specialties'), profile.specialties],
-    [t('publicProfile.location'), profile.location],
-  ].filter(([, value]) => value);
+  const direct = directContacts(profile, t);
+  const accentColor = profile.accentColor || '#ffffff';
 
   // The opening photo is not repeated below when the album has enough others
   const spreadPhotos = (collection) =>
@@ -40,10 +40,10 @@ function PublicProfilePage() {
   const isWide = collections.length === 1 && spreadPhotos(newest).length >= 3;
 
   return (
-    <div className="min-h-screen bg-viewer font-sans text-white">
+    <div className={clsx('min-h-screen bg-viewer font-sans text-white', direct.length > 0 && 'pb-20 sm:pb-0')}>
       <SEO
         title={`${name} – ${t('publicProfile.seoSuffix')}`}
-        description={profile.tagline || profile.bio?.slice(0, 155) || profile.specialties || undefined}
+        description={profile.tagline || profile.bio?.slice(0, 155) || profile.sessionTypes.map(({ title }) => title).join(', ') || undefined}
         path={`/${profile.username}`}
         image={heroPhoto ? portfolioPreviewUrl(profile.username, newest.id, heroPhoto.id) : undefined}
       />
@@ -76,28 +76,29 @@ function PublicProfilePage() {
           {profile.tagline && (
             <p className="mt-4 text-lg sm:text-xl text-white/90 max-w-[40ch] break-words">{profile.tagline}</p>
           )}
-          {hasLinks && <div className="mt-7"><ProfileLinks profile={profile} /></div>}
+          <LinkButtons
+            links={direct.length > 0 ? direct : externalLinks(profile, t)}
+            accentColor={accentColor}
+            // On phones the bar at the bottom of the screen already has these
+            className={clsx('mt-7 flex-wrap', direct.length > 0 && 'max-sm:hidden')}
+          />
         </div>
       </header>
 
       <main>
-        {(profile.bio || facts.length > 0) && (
-          <section aria-label={t('publicProfile.about')} className={clsx(CONTAINER_CLASSES, 'pt-14 sm:pt-20 grid gap-10 md:grid-cols-3')}>
-            {profile.bio && (
-              <p className="md:col-span-2 text-lg sm:text-xl !leading-relaxed text-white/90 max-w-[62ch] whitespace-pre-line break-words">
-                {profile.bio}
-              </p>
-            )}
-            {facts.length > 0 && (
-              <dl className="space-y-5 min-w-0">
-                {facts.map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-sm text-viewer-muted">{label}</dt>
-                    <dd className="mt-1 text-white break-words">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+        <AboutSection profile={profile} name={name} className={clsx(CONTAINER_CLASSES, 'pt-14 sm:pt-20')} />
+
+        {profile.sessionTypes.length > 0 && (
+          <section className={clsx(CONTAINER_CLASSES, 'pt-16 sm:pt-24')}>
+            <h2 className={clsx('text-2xl sm:text-3xl mb-6 sm:mb-8', headingFont)}>{t('publicProfile.sessions')}</h2>
+            <dl className="grid gap-x-10 sm:gap-x-14 sm:grid-cols-2">
+              {profile.sessionTypes.map(({ title, description }, index) => (
+                <div key={index} className="py-5 border-t border-white/15 min-w-0">
+                  <dt className="text-lg font-medium text-white break-words">{title}</dt>
+                  {description && <dd className="mt-1.5 text-viewer-muted leading-relaxed max-w-[55ch] break-words">{description}</dd>}
+                </div>
+              ))}
+            </dl>
           </section>
         )}
 
@@ -121,15 +122,19 @@ function PublicProfilePage() {
           )}
         </section>
 
-        {hasLinks && collections.length > 0 && (
-          <section className={clsx(CONTAINER_CLASSES, 'pt-20 sm:pt-32')}>
-            <h2 className={clsx('text-3xl sm:text-4xl mb-6', headingFont)}>{t('publicProfile.contactTitle')}</h2>
-            <ProfileLinks profile={profile} />
-          </section>
-        )}
+        <ContactSection profile={profile} headingFont={headingFont} className={clsx(CONTAINER_CLASSES, 'pt-20 sm:pt-32')} />
       </main>
 
       <PublicFooter />
+
+      {direct.length > 0 && (
+        <nav
+          aria-label={t('publicProfile.contacts')}
+          className="sm:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-viewer border-t border-white/15"
+        >
+          <LinkButtons links={direct} accentColor={accentColor} buttonClassName="flex-1" />
+        </nav>
+      )}
     </div>
   );
 }

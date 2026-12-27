@@ -9,6 +9,7 @@ function CollectionCard({
   createdAt,
   photoCount,
   status,
+  isPortfolioOnly = false,
   deleteAt,
   coverImageUrl,
   actions
@@ -29,7 +30,7 @@ function CollectionCard({
           )}
           <span className="bg-black/60 backdrop-blur-sm rounded-full">
             <Badge status={status} showDot>
-              {t(`collections.status.${status}`)}
+              {t(isPortfolioOnly && status !== 'ARCHIVED' ? 'collection.portfolioOnlyBadge' : `collections.status.${status}`)}
             </Badge>
           </span>
         </div>

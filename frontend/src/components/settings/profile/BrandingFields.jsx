@@ -1,30 +1,30 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api } from '../../lib/api';
+import { api } from '../../../lib/api';
 import { toast } from 'sonner';
-import { getAccentButtonStyle } from '../../utils/brandingUtils';
+import { getAccentButtonStyle } from '../../../utils/brandingUtils';
+import { DEFAULT_ACCENT_COLOR, DEFAULT_BRANDING } from '../../../utils/profileForm';
 
-function BrandingModal({ user, isPro, onClose, onSave }) {
+/**
+ * Logo, typeface and accent color, used by the public profile and by client galleries.
+ * The logo is saved at once; everything else is part of the form.
+ */
+function BrandingFields({ user, isPro, value, onChange, onUserChange }) {
   const { t } = useTranslation();
-  const [brandingColor, setBrandingColor] = useState(user?.brandingColor || '#6366f1');
-  const [logoHeight, setLogoHeight] = useState(user?.brandingSettings?.logoHeight || 60);
-  const [logoPosition, setLogoPosition] = useState(user?.brandingSettings?.logoPosition || 'center');
-  const [fontFamily, setFontFamily] = useState(user?.brandingSettings?.fontFamily || 'sans');
-  const [brandingLoading, setBrandingLoading] = useState(false);
+  const { color, logoHeight, logoPosition, fontFamily } = value;
+  const accentColor = color || DEFAULT_ACCENT_COLOR;
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoDragOver, setLogoDragOver] = useState(false);
   const logoInputRef = useRef(null);
 
-  useEffect(() => {
-    const handler = (e) => { if (e.key === 'Escape' && !brandingLoading && !logoUploading) onClose(); };
-    document.addEventListener('keydown', handler);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handler);
-      document.body.style.overflow = '';
-    };
-  }, [brandingLoading, logoUploading, onClose]);
+  const set = (field) => (fieldValue) => onChange({ ...value, [field]: fieldValue });
+
+  // The logo endpoints answer without brandingSettings
+  const applyUser = useCallback(
+    (updated) => onUserChange({ ...updated, brandingSettings: user.brandingSettings }),
+    [onUserChange, user.brandingSettings]
+  );
 
   const handleLogoUpload = useCallback(async (file) => {
     if (!file) return;
@@ -35,7 +35,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
     const uploadPromise = api.post('/profile/branding/logo', formData)
       .then(({ data, error }) => {
         if (error) throw new Error(error);
-        if (data?.user) onSave(data.user);
+        if (data?.user) applyUser(data.user);
       })
       .finally(() => setLogoUploading(false));
 
@@ -44,7 +44,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
       success: t('profile.branding.logoUploaded'),
       error: (err) => `${t('profile.branding.logoUploadFailed')}: ${err.message}`,
     });
-  }, [onSave, t]);
+  }, [applyUser, t]);
 
   const handleLogoDrop = useCallback((e) => {
     e.preventDefault();
@@ -57,7 +57,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
     const deletePromise = api.delete('/profile/branding/logo')
       .then(({ data, error }) => {
         if (error) throw new Error(error);
-        if (data?.user) onSave(data.user);
+        if (data?.user) applyUser(data.user);
       });
 
     toast.promise(deletePromise, {
@@ -65,59 +65,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
       success: t('profile.branding.logoDeleted'),
       error: (err) => `${t('profile.branding.logoDeleteFailed')}: ${err.message}`,
     });
-  }, [onSave, t]);
-
-  const handleBrandingSave = useCallback(() => {
-    setBrandingLoading(true);
-    const brandingSettings = {
-      ...(user?.brandingSettings || {}),
-      logoHeight,
-      logoPosition,
-      fontFamily,
-    };
-
-    const savePromise = api.patch('/profile/me', { 
-      brandingColor,
-      brandingSettings
-    })
-      .then(({ data, error }) => {
-        if (error) throw new Error(error);
-        if (data?.user) onSave(data.user);
-      })
-      .finally(() => setBrandingLoading(false));
-
-    toast.promise(savePromise, {
-      loading: t('profile.branding.savingSettings'),
-      success: t('profile.branding.settingsSaved'),
-      error: (err) => `${t('profile.branding.saveFailed')}: ${err.message}`,
-    });
-  }, [brandingColor, logoHeight, logoPosition, fontFamily, user?.brandingSettings, onSave, t]);
-
-  const handleBrandingReset = useCallback(() => {
-    setBrandingLoading(true);
-    setBrandingColor('#6366f1');
-    setLogoHeight(60);
-    setLogoPosition('center');
-    setFontFamily('sans');
-
-    const savePromise = api.patch('/profile/me', { 
-      brandingColor: null,
-      brandingSettings: null
-    })
-      .then(({ data, error }) => {
-        if (error) throw new Error(error);
-        if (data?.user) onSave(data.user);
-      })
-      .finally(() => setBrandingLoading(false));
-
-    toast.promise(savePromise, {
-      loading: t('profile.branding.savingSettings'),
-      success: t('profile.branding.settingsReset'),
-      error: (err) => `${t('profile.branding.saveFailed')}: ${err.message}`,
-    });
-  }, [onSave, t]);
-
-  const loading = brandingLoading || logoUploading;
+  }, [applyUser, t]);
 
   const fontOptions = [
     { id: 'sans', name: t('profile.branding.fontModern'), class: 'font-sans' },
@@ -126,19 +74,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={(e) => { if (e.target === e.currentTarget && !loading) onClose(); }}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-surface-dark border border-white/10 rounded-[10px] shadow-xl w-full max-w-lg mx-4 px-6 py-5 max-h-[90vh] overflow-y-auto">
-        <h3 className="text-base font-semibold text-white mb-1 flex items-center gap-2">
-          {t('profile.branding.title')}
-          <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 px-1.5 py-0.5 rounded-full">Professional</span>
-        </h3>
-        <p className="text-sm text-white/40 mb-4">{t('profile.branding.subtitle')}</p>
-
+    <>
         {isPro ? (
           <div className="space-y-6">
             {/* Logo Section */}
@@ -169,7 +105,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                   {/* Logo Customization Controls */}
                   <div className="grid grid-cols-2 gap-4 bg-white/[0.03] p-4 rounded-xl border border-white/[0.06]">
                     <div>
-                      <label className="block text-[11px] uppercase tracking-wider font-bold text-white/40 mb-2">
+                      <label className="block text-[11px] uppercase tracking-wider font-bold text-white/60 mb-2">
                         {t('profile.branding.logoHeight', { height: logoHeight })}
                       </label>
                       <input
@@ -177,12 +113,12 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                         min="24"
                         max="120"
                         value={logoHeight}
-                        onChange={(e) => setLogoHeight(parseInt(e.target.value))}
+                        onChange={(e) => set('logoHeight')(parseInt(e.target.value, 10))}
                         className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-indigo-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] uppercase tracking-wider font-bold text-white/40 mb-2">
+                      <label className="block text-[11px] uppercase tracking-wider font-bold text-white/60 mb-2">
                         {t('profile.branding.logoPosition')}
                       </label>
                       <div className="flex bg-white/10 p-1 rounded-lg">
@@ -194,11 +130,11 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                           <button
                             key={id}
                             type="button"
-                            onClick={() => setLogoPosition(id)}
+                            onClick={() => set('logoPosition')(id)}
                             className={`flex-1 py-1 text-[10px] font-bold rounded transition-all ${
                               logoPosition === id
                                 ? 'bg-indigo-500 text-white shadow-lg'
-                                : 'text-white/40 hover:text-white/60'
+                                : 'text-white/60 hover:text-white/60'
                             }`}
                           >
                             {label}
@@ -210,7 +146,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                 </div>
               ) : (
                 <>
-                  <p className="text-[13px] text-white/40 mb-3">{t('profile.branding.logoDesc')}</p>
+                  <p className="text-[13px] text-white/60 mb-3">{t('profile.branding.logoDesc')}</p>
                   <div
                     onDragOver={(e) => { e.preventDefault(); setLogoDragOver(true); }}
                     onDragLeave={() => setLogoDragOver(false)}
@@ -229,13 +165,13 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                       className="hidden"
                       onChange={(e) => handleLogoUpload(e.target.files?.[0])}
                     />
-                    <svg className="w-8 h-8 mx-auto mb-2 text-white/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <svg className="w-8 h-8 mx-auto mb-2 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
                     </svg>
                     <p className="text-sm text-white/50 font-medium">
                       {logoDragOver ? t('profile.branding.dropLogo') : t('profile.branding.dragOrClick')}
                     </p>
-                    <p className="text-xs text-white/30 mt-1">{t('profile.branding.logoFormats')}</p>
+                    <p className="text-xs text-white/60 mt-1">{t('profile.branding.logoFormats')}</p>
                     {logoUploading && (
                       <div className="mt-2 w-6 h-6 mx-auto border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
                     )}
@@ -254,11 +190,11 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                   <button
                     key={font.id}
                     type="button"
-                    onClick={() => setFontFamily(font.id)}
+                    onClick={() => set('fontFamily')(font.id)}
                     className={`py-3 px-2 rounded-xl border-2 transition-all flex flex-col items-center gap-1.5 ${
                       fontFamily === font.id
                         ? 'border-indigo-500 bg-indigo-500/10 text-white'
-                        : 'border-white/[0.08] bg-white/[0.02] text-white/40 hover:border-white/20 hover:text-white/60'
+                        : 'border-white/[0.08] bg-white/[0.02] text-white/60 hover:border-white/20 hover:text-white/60'
                     }`}
                   >
                     <span className={`text-xl ${font.class}`}>Aa</span>
@@ -276,16 +212,18 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
               <div className="flex items-center gap-3 mb-4">
                 <input
                   type="color"
-                  value={brandingColor}
-                  onChange={(e) => setBrandingColor(e.target.value)}
+                  value={accentColor.slice(0, 7)}
+                  aria-label={t('profile.branding.accentColor')}
+                  onChange={(e) => set('color')(e.target.value)}
                   className="w-10 h-10 rounded-lg border border-white/[0.12] bg-transparent cursor-pointer"
                 />
                 <input
                   type="text"
-                  value={brandingColor}
+                  value={color || ''}
+                  aria-label={t('profile.branding.accentColor')}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (/^#[0-9a-fA-F]{0,8}$/.test(val)) setBrandingColor(val);
+                    if (val === '' || /^#[0-9a-fA-F]{0,8}$/.test(val)) set('color')(val || null);
                   }}
                   className="w-28 py-2 px-3 text-sm text-white bg-white/[0.06] border-[1.5px] border-white/[0.12] focus:border-indigo-500/70 focus:bg-white/[0.08] rounded-lg outline-none transition-colors font-mono placeholder:text-white/20"
                   placeholder="#6366f1"
@@ -294,7 +232,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
 
               {/* Live preview */}
               <div className="mb-4">
-                <p className="text-xs text-white/40 uppercase tracking-wider font-semibold mb-2">{t('profile.branding.preview')}</p>
+                <p className="text-xs text-white/60 uppercase tracking-wider font-semibold mb-2">{t('profile.branding.preview')}</p>
                 <div className="bg-slate-950 border border-white/[0.08] rounded-xl overflow-hidden">
                   <div className={`p-4 flex flex-col gap-3 ${
                     logoPosition === 'left' ? 'items-start' : logoPosition === 'right' ? 'items-end' : 'items-center'
@@ -315,7 +253,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                     <button
                       type="button"
                       className="py-1.5 px-4 text-[10px] font-bold rounded-lg text-white transition-all"
-                      style={getAccentButtonStyle(brandingColor)}
+                      style={getAccentButtonStyle(accentColor)}
                     >
                       Submit Selections
                     </button>
@@ -323,29 +261,13 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
                 </div>
               </div>
 
-              {/* Save / Reset buttons */}
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleBrandingSave}
-                  disabled={brandingLoading}
-                  className={`py-2 px-5 text-sm font-semibold rounded-lg border-none transition-opacity duration-150 ${
-                    brandingLoading
-                      ? 'text-white/40 bg-white/[0.08] cursor-not-allowed'
-                      : 'text-white cursor-pointer hover:opacity-90 bg-[linear-gradient(135deg,#3b82f6_0%,#6366f1_100%)] shadow-[0_4px_16px_rgba(99,102,241,0.35)]'
-                  }`}
-                >
-                  {brandingLoading ? t('profile.branding.savingColor') : t('profile.branding.saveColor')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBrandingReset}
-                  disabled={brandingLoading}
-                  className="py-2 px-4 text-sm font-semibold rounded-lg bg-white/[0.06] text-white/60 border border-white/10 hover:bg-white/[0.1] transition-colors disabled:opacity-50"
-                >
-                  {t('profile.branding.resetColor')}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onChange(DEFAULT_BRANDING)}
+                className="min-h-[44px] px-4 text-sm font-semibold rounded-lg border border-white/20 text-white hover:bg-white/[0.08] transition-colors"
+              >
+                {t('profile.branding.resetColor')}
+              </button>
             </div>
           </div>
         ) : (
@@ -369,7 +291,7 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
             </div>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-              <svg className="w-8 h-8 text-white/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <svg className="w-8 h-8 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
               </svg>
               <p className="text-sm text-white/50 text-center px-4">
@@ -377,7 +299,6 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
               </p>
               <Link
                 to="/payments"
-                onClick={onClose}
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-full bg-[linear-gradient(135deg,#3b82f6_0%,#6366f1_100%)] text-white shadow-[0_4px_16px_rgba(99,102,241,0.35)] hover:shadow-[0_4px_24px_rgba(99,102,241,0.5)] transition-shadow"
               >
                 {t('profile.branding.upgrade')}
@@ -385,20 +306,8 @@ function BrandingModal({ user, isPro, onClose, onSave }) {
             </div>
           </div>
         )}
-
-        <div className="flex justify-end mt-5">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="px-4 py-2 text-sm rounded-lg border border-white/10 text-white/60 hover:bg-white/[0.06] transition-colors disabled:opacity-50"
-          >
-            {t('common.cancel')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 
-export default BrandingModal;
+export default BrandingFields;

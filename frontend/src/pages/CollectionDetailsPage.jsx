@@ -9,7 +9,6 @@ import Badge from '../components/primitives/Badge';
 import Accordion from '../components/Accordion';
 import SEO from '../components/SEO';
 import PromotionalConsentModal from '../components/collection/PromotionalConsentModal';
-import PortfolioSettings from '../components/collection/PortfolioSettings';
 import SortablePhotoGrid from '../components/collection/SortablePhotoGrid';
 import CollectionAnalytics from '../components/collection/CollectionAnalytics';
 import OptimizedImage from '../components/primitives/OptimizedImage';
@@ -337,8 +336,29 @@ function CollectionDetailsPage() {
     );
   }
 
+  // Uploaded finished, only for the public profile: no client and no delivery
+  const isPortfolioOnly = collection.isPortfolioOnly;
+  const canAddFinals = isPortfolioOnly && collection.status !== 'ARCHIVED';
+
+  const handleDeleteEditedPhoto = (photo) => {
+    toast(t('collection.confirmDeletePhoto', { name: photo.filename }), {
+      position: 'bottom-center',
+      action: {
+        label: t('collection.delete'),
+        onClick: async () => {
+          const { error: deleteError } = await api.delete(`/collections/${id}/edited/${photo.id}`);
+          if (deleteError) toast.error(t('collection.photoDeleteFailed'));
+          else fetchEditedPhotos();
+        },
+      },
+      cancel: { label: t('common.cancel'), onClick: () => {} },
+      duration: DELETE_CONFIRM_DURATION,
+    });
+  };
+
   const getStepperConfig = () => {
     const status = collection.status;
+    if (isPortfolioOnly) return { steps: [], activeStep: 0, phaseLabel: t('collection.portfolioOnlyLabel') };
     if (status === 'DRAFT') {
       const activeStep = photos.length === 0 ? 0 : 1;
       return {
@@ -393,7 +413,7 @@ function CollectionDetailsPage() {
       </Link>
 
       {/* ── Collection Analytics (Business) ── */}
-      <CollectionAnalytics collectionId={id} isPro={isPro} />
+      {!isPortfolioOnly && <CollectionAnalytics collectionId={id} isPro={isPro} />}
 
       {/* ── Collection Action Card ── */}
       <div className="bg-white/[0.04] border border-white/10 rounded-[10px] shadow-xl mb-5">
@@ -415,7 +435,7 @@ function CollectionDetailsPage() {
               </span>
             )}
           </div>
-          <Badge status={collection.status}>{t(`collection.status.${collection.status}`)}</Badge>
+          <Badge status={collection.status}>{t(isPortfolioOnly && collection.status !== 'ARCHIVED' ? 'collection.portfolioOnlyBadge' : `collection.status.${collection.status}`)}</Badge>
           <svg
             className={`w-5 h-5 text-white/40 transition-transform duration-300 ${actionCardOpen ? 'rotate-180' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
@@ -468,6 +488,25 @@ function CollectionDetailsPage() {
                 </>
               );
             })()}
+
+            {canAddFinals && (
+              <div className="rounded-xl p-6 flex flex-col items-center text-center gap-3 bg-white/[0.04] border border-white/[0.08] mb-2">
+                <p className="text-white font-bold text-lg m-0">
+                  {t(editedPhotos.length > 0 ? 'collection.portfolioReadyTitle' : 'collection.portfolioUploadTitle')}
+                </p>
+                <p className="text-white/70 text-sm m-0">
+                  {t(editedPhotos.length > 0 ? 'collection.portfolioReadyDesc' : 'collection.portfolioUploadDesc')}
+                </p>
+                {editedPhotos.length > 0 && (
+                  <Link
+                    to="/public-profile#works"
+                    className="inline-flex items-center min-h-[44px] px-6 rounded-lg text-sm font-semibold text-white no-underline bg-[linear-gradient(135deg,#3b82f6,#6366f1)] hover:opacity-90 transition-opacity"
+                  >
+                    {t('publicProfile.showCollection')}
+                  </Link>
+                )}
+              </div>
+            )}
 
             {/* Gradient Action Card */}
             {collection.status === 'DRAFT' && (
@@ -576,7 +615,7 @@ function CollectionDetailsPage() {
               </div>
             )}
 
-            {collection.status === 'DELIVERED' && (
+            {collection.status === 'DELIVERED' && !isPortfolioOnly && (
               <div className="rounded-xl p-6 flex flex-col items-center text-center gap-3 bg-emerald-500/[0.08] border border-emerald-500/[0.15] mb-2">
                 <svg className="w-10 h-10 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -594,7 +633,7 @@ function CollectionDetailsPage() {
               </div>
             )}
 
-            {collection.status === 'DOWNLOADED' && (
+            {collection.status === 'DOWNLOADED' && !isPortfolioOnly && (
               <div className="rounded-xl p-6 flex flex-col items-center text-center gap-3 bg-green-500/[0.10] border border-green-500/[0.20] mb-2">
                 <svg className="w-10 h-10 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -662,7 +701,7 @@ function CollectionDetailsPage() {
               {t('collection.editCollection')}
             </button>
             {/* Password Protection (SELECTING / DELIVERED) */}
-            {(collection.status === 'SELECTING' || collection.status === 'DELIVERED') && (
+            {!isPortfolioOnly && (collection.status === 'SELECTING' || collection.status === 'DELIVERED') && (
               collection.hasPassword ? (
                 <span className="flex items-center gap-1.5 text-xs">
                   <svg className="w-3.5 h-3.5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -724,7 +763,7 @@ function CollectionDetailsPage() {
               )
             )}
             {/* Email Notifications toggle (all active phases) */}
-            {collection?.status !== 'ARCHIVED' && (
+            {!isPortfolioOnly && collection?.status !== 'ARCHIVED' && (
               user?.plan === 'PRO' ? (
                 <button
                   onClick={handleToggleEmailNotifications}
@@ -1005,8 +1044,8 @@ function CollectionDetailsPage() {
         </div>
       )}
 
-      {/* ── Edited Finals Upload Zone (REVIEWING only) - Now collapsible ── */}
-      {showEditedFinalsZone && collection.status === 'REVIEWING' && (
+      {/* ── Edited Finals Upload Zone (REVIEWING, collapsible; always open for portfolio-only collections) ── */}
+      {(canAddFinals || (showEditedFinalsZone && collection.status === 'REVIEWING')) && (
         <div className="bg-white/[0.04] border border-white/10 rounded-lg shadow-xl px-6 py-5 mb-3">
           <h2 className="mt-0 mb-4 text-sm font-bold text-white/70 uppercase tracking-[0.05em]">
             {t('collection.editedFinalsTitle')}
@@ -1079,8 +1118,8 @@ function CollectionDetailsPage() {
             onChange={handleEditedFileChange}
           />
 
-          {/* Edited photos grid */}
-          {editedPhotos.length > 0 && (
+          {/* Edited photos grid (portfolio-only collections show it below) */}
+          {!canAddFinals && editedPhotos.length > 0 && (
             <div className={`mt-4 ${PHOTO_GRID_CLASSES}`}>
               {editedPhotos.map((photo) => (
                 <div key={photo.id} className="relative group aspect-square rounded-sm overflow-hidden bg-white/[0.06]">
@@ -1097,12 +1136,14 @@ function CollectionDetailsPage() {
           )}
 
           {/* Cancel button to collapse zone */}
-          <button
-            onClick={() => setShowEditedFinalsZone(false)}
-            className="mt-3 text-xs text-white/50 hover:text-white/70 transition-colors bg-transparent border-none cursor-pointer"
-          >
-            {t("common.cancel")}
-          </button>
+          {!canAddFinals && (
+            <button
+              onClick={() => setShowEditedFinalsZone(false)}
+              className="mt-3 text-xs text-white/50 hover:text-white/70 transition-colors bg-transparent border-none cursor-pointer"
+            >
+              {t("common.cancel")}
+            </button>
+          )}
         </div>
       )}
 
@@ -1308,8 +1349,13 @@ function CollectionDetailsPage() {
         </Accordion>
       )}
 
-      {editedPhotos.length > 0 && ['DELIVERED', 'DOWNLOADED'].includes(collection.status) && (
-        <PortfolioSettings collectionId={collection.id} />
+      {!isPortfolioOnly && editedPhotos.length > 0 && ['DELIVERED', 'DOWNLOADED'].includes(collection.status) && (
+        <Link
+          to="/public-profile#works"
+          className="flex items-center min-h-[44px] mb-3 px-5 py-3 rounded-lg bg-white/[0.04] border border-white/10 text-sm font-semibold text-indigo-300 no-underline hover:bg-white/[0.08] transition-colors"
+        >
+          {t('publicProfile.showCollection')}
+        </Link>
       )}
 
       {/* ── Edited Photos Grid (DELIVERED/DOWNLOADED) ── */}
@@ -1334,6 +1380,17 @@ function CollectionDetailsPage() {
                     containerClassName="w-full h-full"
                   />
                 </button>
+                {canAddFinals && (
+                  <button
+                    onClick={() => handleDeleteEditedPhoto(photo)}
+                    aria-label={`${t('collection.delete')}: ${photo.filename}`}
+                    className="absolute top-1.5 right-1.5 w-11 h-11 sm:w-8 sm:h-8 rounded-full bg-black/60 hover:bg-red-600 text-white flex items-center justify-center border-none cursor-pointer transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+                      <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
               </div>
             ))}
           </div>

@@ -1,14 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import PageHeader from "../components/PageHeader";
 import SEO from "../components/SEO";
 import ActivityStats from "../components/ActivityStats";
-import EditProfileModal from "../components/settings/EditProfileModal";
 import SecurityModal from "../components/settings/SecurityModal";
-import BrandingModal from "../components/settings/BrandingModal";
-import PublicProfileModal from "../components/settings/PublicProfileModal";
 
 const UNLIMITED_ACCESS = true;
 
@@ -51,26 +49,21 @@ function Badge({ children, variant }) {
 }
 
 // --- Sub-component: square-ish settings card (matches ActivityStats style) ---
-function SettingsGridCard({ icon, title, subtitle, buttonLabel, badge, accentBorder, onClick }) {
+// Opens a page when `to` is given, otherwise calls `onClick`
+function SettingsGridCard({ icon, title, subtitle, buttonLabel, accentBorder, to, onClick }) {
+  const Card = to ? Link : 'button';
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`relative text-left bg-white/[0.04] border border-white/10 border-t-2 ${accentBorder} rounded-xl px-6 py-5 transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/[0.06] hover:shadow-2xl cursor-pointer`}
+    <Card
+      {...(to ? { to } : { type: 'button', onClick })}
+      className={`relative block no-underline text-left bg-white/[0.04] border border-white/10 border-t-2 ${accentBorder} rounded-xl px-6 py-5 transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/[0.06] hover:shadow-2xl cursor-pointer`}
     >
       {/* Icon — top-right decorative */}
       <div className="absolute top-4 right-4 w-9 h-9 text-white/[0.06]">
         {icon}
       </div>
 
-      {/* Title + badge */}
-      <h2 className="text-[15px] font-bold text-white leading-tight mb-1 flex items-center gap-2">
+      <h2 className="text-[15px] font-bold text-white leading-tight mb-1">
         {title}
-        {badge && (
-          <span className="text-[10px] font-bold bg-indigo-500/20 text-indigo-400 px-1.5 py-0.5 rounded-full">
-            {badge}
-          </span>
-        )}
       </h2>
 
       {/* Subtitle */}
@@ -82,7 +75,7 @@ function SettingsGridCard({ icon, title, subtitle, buttonLabel, badge, accentBor
       <span className="inline-block py-1.5 px-3.5 text-[12px] font-medium rounded-lg text-[#4F7CFF] bg-[rgba(79,124,255,0.08)] border border-[rgba(79,124,255,0.12)]">
         {buttonLabel}
       </span>
-    </button>
+    </Card>
   );
 }
 
@@ -96,8 +89,6 @@ function ProfilePage() {
   const [resending, setResending] = useState(false);
   const [resendSent, setResendSent] = useState(false);
   const [activeModal, setActiveModal] = useState(null);
-
-  const isPro = user?.plan === 'PRO';
 
   const handleResend = async () => {
     setResending(true);
@@ -210,19 +201,6 @@ function ProfilePage() {
         <SettingsGridCard
           icon={
             <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-            </svg>
-          }
-          title={t('profile.editProfile')}
-          subtitle={t('profile.editProfileDesc')}
-          buttonLabel={t('profile.editBtn')}
-          accentBorder="border-t-blue-500/40"
-          onClick={() => setActiveModal('editProfile')}
-        />
-
-        <SettingsGridCard
-          icon={
-            <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
               <path d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
             </svg>
           }
@@ -236,20 +214,6 @@ function ProfilePage() {
         <SettingsGridCard
           icon={
             <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9.53 16.122a3 3 0 0 0-5.78 1.128 2.25 2.25 0 0 1-2.4 2.245 4.5 4.5 0 0 0 8.4-2.245c0-.399-.078-.78-.22-1.128Zm0 0a15.998 15.998 0 0 0 3.388-1.62m-5.043-.025a15.994 15.994 0 0 1 1.622-3.395m3.42 3.42a15.995 15.995 0 0 0 4.764-4.648l3.876-5.814a1.151 1.151 0 0 0-1.597-1.597L14.146 6.32a15.996 15.996 0 0 0-4.649 4.763m3.42 3.42a6.776 6.776 0 0 0-3.42-3.42" />
-            </svg>
-          }
-          title={t('profile.branding.title')}
-          subtitle={t('profile.branding.subtitle')}
-          buttonLabel={t('profile.branding.manageBtn')}
-          accentBorder="border-t-violet-500/40"
-          badge="Professional"
-          onClick={() => setActiveModal('branding')}
-        />
-
-        <SettingsGridCard
-          icon={
-            <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.5 3.75 5.5 3.75 9S14.5 18.5 12 21c-2.5-2.5-3.75-5.5-3.75-9S9.5 5.5 12 3Z" />
             </svg>
           }
@@ -257,32 +221,14 @@ function ProfilePage() {
           subtitle={t('publicProfile.cardDesc')}
           buttonLabel={t('publicProfile.cardBtn')}
           accentBorder="border-t-amber-500/40"
-          onClick={() => setActiveModal('publicProfile')}
+          to="/public-profile"
         />
       </div>
 
       {/* ── Modals ── */}
-      {activeModal === 'editProfile' && (
-        <EditProfileModal
-          user={user}
-          onClose={() => setActiveModal(null)}
-          onSave={login}
-        />
-      )}
       {activeModal === 'security' && (
         <SecurityModal
           user={user}
-          onClose={() => setActiveModal(null)}
-          onSave={login}
-        />
-      )}
-      {activeModal === 'publicProfile' && (
-        <PublicProfileModal onClose={() => setActiveModal(null)} />
-      )}
-      {activeModal === 'branding' && (
-        <BrandingModal
-          user={user}
-          isPro={isPro}
           onClose={() => setActiveModal(null)}
           onSave={login}
         />
