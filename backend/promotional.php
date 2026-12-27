@@ -20,6 +20,7 @@ try {
         JOIN `Collection` c ON c.id = pp.collectionId
         WHERE c.allowPromotionalUse = 1
           AND c.status IN ('DELIVERED', 'DOWNLOADED')
+          AND ep.thumbnailPath IS NOT NULL
         ORDER BY RAND()
         LIMIT 20
     ");

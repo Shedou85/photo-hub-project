@@ -15,7 +15,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        'serif-display': ['"Playfair Display"', 'serif'],
+        'serif-display': ['"Cormorant Garamond"', 'Georgia', '"Times New Roman"', 'serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       fontSize: {

@@ -1,33 +1,50 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
-import HomePage from './pages/HomePage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import SharePage from './pages/SharePage';
-import DeliveryPage from './pages/DeliveryPage';
-import CollectionsListPage from './pages/CollectionsListPage';
-import CollectionDetailsPage from './pages/CollectionDetailsPage';
-import ProfilePage from './pages/ProfilePage';
-import PaymentsPage from './pages/PaymentsPage';
-import FaqPage from './pages/FaqPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
 import { useAuth } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import ResponsiveLayout from './layouts/ResponsiveLayout';
-import AdminPage from './pages/AdminPage';
-import NotFoundPage from './pages/NotFoundPage';
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
-import TermsPage from './pages/TermsPage';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import SessionExpiredModal from './components/SessionExpiredModal';
 import { initGA, trackPageView } from './lib/analytics';
 import { initMetaPixel } from './lib/metaPixel';
+
+// Each page is its own chunk, so visitors only download the page they open
+const loadHomePage = () => import('./pages/HomePage');
+const HomePage = lazy(loadHomePage);
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const SharePage = lazy(() => import('./pages/SharePage'));
+const DeliveryPage = lazy(() => import('./pages/DeliveryPage'));
+const CollectionsListPage = lazy(() => import('./pages/CollectionsListPage'));
+const CollectionDetailsPage = lazy(() => import('./pages/CollectionDetailsPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
+const FaqPage = lazy(() => import('./pages/FaqPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+
+// Landing visitors: fetch the page while the session check is still running
+if (window.location.pathname === '/') loadHomePage().catch(() => {});
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen bg-surface-darker flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-10 h-10 border-2 border-white/20 border-t-indigo-500 rounded-full animate-spin" />
+        <span className="text-sm text-white/40 tracking-wide">PixelForge</span>
+      </div>
+    </div>
+  );
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -62,16 +79,7 @@ function App() {
     trackPageView(location.pathname);
   }, [location.pathname]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-surface-darker flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-white/20 border-t-indigo-500 rounded-full animate-spin" />
-          <span className="text-sm text-white/40 tracking-wide">PixelForge</span>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   return (
     <>
@@ -80,6 +88,7 @@ function App() {
     <CookieConsentBanner />
     <ErrorBoundary>
     <ScrollToTop />
+    <Suspense fallback={<PageLoader />}>
     <Routes>
       <Route path="/" element={isAuthenticated ? <Navigate to="/collections" replace /> : <HomePage />} />
       <Route path="/login" element={isAuthenticated ? <Navigate to="/collections" replace /> : <LoginPage />} />
@@ -105,6 +114,7 @@ function App() {
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
     </ErrorBoundary>
     </>
   );

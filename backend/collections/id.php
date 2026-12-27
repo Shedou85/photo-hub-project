@@ -186,7 +186,7 @@ try {
                 $userStmt = $pdo->prepare("SELECT plan FROM `User` WHERE id = ? LIMIT 1");
                 $userStmt->execute([$userId]);
                 $currentUser = $userStmt->fetch(PDO::FETCH_ASSOC);
-                if (!$currentUser || $currentUser['plan'] === 'FREE_TRIAL') {
+                if (!UNLIMITED_ACCESS && (!$currentUser || $currentUser['plan'] === 'FREE_TRIAL')) {
                     http_response_code(403);
                     echo json_encode(['error' => 'UNARCHIVE_FREE_BLOCKED']);
                     exit;
@@ -291,7 +291,7 @@ try {
                     $notifStmt->execute([$collectionId]);
                     $notifData = $notifStmt->fetch(PDO::FETCH_ASSOC);
 
-                    if ($notifData && $notifData['emailNotifications'] && $notifData['plan'] === 'PRO'
+                    if ($notifData && $notifData['emailNotifications'] && (UNLIMITED_ACCESS || $notifData['plan'] === 'PRO')
                         && !empty($notifData['clientEmail']) && !empty($notifData['deliveryToken'])) {
                         require_once __DIR__ . '/../helpers/mailer.php';
                         $deliveryUrl = 'https://pixelforge.pro/deliver/' . $notifData['deliveryToken'];
@@ -311,7 +311,7 @@ try {
                 $userStmt = $pdo->prepare("SELECT plan FROM `User` WHERE id = ? LIMIT 1");
                 $userStmt->execute([$userId]);
                 $userData = $userStmt->fetch(PDO::FETCH_ASSOC);
-                if ($userData && $userData['plan'] === 'PRO') {
+                if (UNLIMITED_ACCESS || ($userData && $userData['plan'] === 'PRO')) {
                     try {
                         generateWatermarkedThumbnails($pdo, $collectionId);
                     } catch (\Throwable $e) {
@@ -331,7 +331,7 @@ try {
                     $notifStmt->execute([$collectionId]);
                     $notifData = $notifStmt->fetch(PDO::FETCH_ASSOC);
 
-                    if ($notifData && $notifData['emailNotifications'] && $notifData['plan'] === 'PRO'
+                    if ($notifData && $notifData['emailNotifications'] && (UNLIMITED_ACCESS || $notifData['plan'] === 'PRO')
                         && !empty($notifData['clientEmail']) && !empty($notifData['shareId'])) {
                         require_once __DIR__ . '/../helpers/mailer.php';
                         $shareUrl = 'https://pixelforge.pro/share/' . $notifData['shareId'];

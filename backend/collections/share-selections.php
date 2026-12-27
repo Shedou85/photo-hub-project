@@ -60,7 +60,7 @@ try {
     $ownerData = $ownerStmt->fetch(PDO::FETCH_ASSOC);
 
     // Feature gate: selections not available on expired free trial (with 7-day grace period)
-    if ($method === 'POST' || $method === 'DELETE') {
+    if (!UNLIMITED_ACCESS && ($method === 'POST' || $method === 'DELETE')) {
         if ($ownerData && $ownerData['plan'] === 'FREE_TRIAL' && $ownerData['subscriptionStatus'] === 'INACTIVE') {
             $withinGrace = false;
             if (!empty($ownerData['planDowngradedAt'])) {

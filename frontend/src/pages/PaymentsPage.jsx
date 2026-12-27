@@ -332,8 +332,8 @@ const PaymentsPage = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <p className="text-white font-semibold text-base m-0">Visos funkcijos prieinamos nemokamai</p>
-            <p className="text-white/50 text-sm m-0">Šiuo metu visi naudotojai gali naudotis visomis platformos funkcijomis be jokių apribojimų.</p>
+            <p className="text-white font-semibold text-base m-0">{t('payments.freeAccessTitle')}</p>
+            <p className="text-white/50 text-sm m-0">{t('payments.freeAccessBody')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

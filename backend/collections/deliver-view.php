@@ -125,7 +125,7 @@ try {
     $ownerData = $ownerStmt->fetch(PDO::FETCH_ASSOC);
     $ownerPlan = $ownerData['plan'] ?? 'FREE_TRIAL';
 
-    $branding = ($ownerPlan === 'PRO') ? [
+    $branding = (UNLIMITED_ACCESS || $ownerPlan === 'PRO') ? [
         'logoUrl' => !empty($ownerData['brandingLogoUrl']) ? r2GetUrl($ownerData['brandingLogoUrl']) : null,
         'accentColor' => $ownerData['brandingColor'] ?? null,
         'photographerName' => $ownerData['ownerName'] ?? null,
@@ -134,7 +134,7 @@ try {
 
     // Query EditedPhoto table (NOT Photo table) — only final/edited photos
     $stmt = $pdo->prepare("
-        SELECT id, filename, storagePath, lqip, createdAt
+        SELECT id, filename, storagePath, thumbnailPath, lqip, createdAt
         FROM `EditedPhoto`
         WHERE collectionId = ?
         ORDER BY filename ASC

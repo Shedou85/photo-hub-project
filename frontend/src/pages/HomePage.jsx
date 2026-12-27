@@ -109,7 +109,8 @@ function HomePage() {
       .then((r) => r.ok ? r.json() : null)
       .then((data) => {
         if (data?.status === 'OK' && data.photos?.length > 0) {
-          setPromoPhotos(data.photos.slice(0, MAX_PROMO_PHOTOS).map((photo) => ({
+          // Originals weigh several MB, so only photos with a thumbnail are shown
+          setPromoPhotos(data.photos.filter((photo) => photo.thumbnailPath).slice(0, MAX_PROMO_PHOTOS).map((photo) => ({
             ...photo,
             aspectRatio: ASPECT_RATIOS[Math.floor(Math.random() * ASPECT_RATIOS.length)],
           })));
@@ -126,7 +127,7 @@ function HomePage() {
   const heroPhotoSrc = (index) => {
     const photo = promoPhotos[index];
     if (!photo) return null;
-    return photoUrl(photo.thumbnailPath || photo.storagePath);
+    return photoUrl(photo.thumbnailPath);
   };
 
   const plans = [
@@ -191,9 +192,11 @@ function HomePage() {
         applicationCategory: 'PhotographyApplication',
         operatingSystem: 'Web',
         offers: [
-          { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD' },
-          { '@type': 'Offer', name: 'Professional', price: '19', priceCurrency: 'USD', billingPeriod: 'P1M' },
-          { '@type': 'Offer', name: 'Business', price: '35', priceCurrency: 'USD', billingPeriod: 'P1M' },
+          { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'EUR' },
+          ...(UNLIMITED_ACCESS ? [] : [
+            { '@type': 'Offer', name: 'Professional', price: '19', priceCurrency: 'EUR' },
+            { '@type': 'Offer', name: 'Business', price: '35', priceCurrency: 'EUR' },
+          ]),
         ],
       },
     ],
@@ -617,7 +620,7 @@ function HomePage() {
             </div>
             <div className="columns-2 sm:columns-3 lg:columns-4 gap-3 space-y-3">
               {promoPhotos.map((photo, index) => {
-                const src = photoUrl(photo.thumbnailPath || photo.storagePath);
+                const src = photoUrl(photo.thumbnailPath);
                 const status = WORKFLOW_STATUSES[index % WORKFLOW_STATUSES.length];
                 return (
                   <div
@@ -795,7 +798,9 @@ function HomePage() {
               <h4 className="text-xs font-semibold text-white/60 uppercase tracking-[0.08em] mb-3">{t('home.footer.product')}</h4>
               <ul className="space-y-2 list-none p-0 m-0">
                 <li><a href="#features" className="text-[13px] text-white/40 hover:text-white/70 transition-colors no-underline">{t('home.footer.features')}</a></li>
+                {!UNLIMITED_ACCESS && (
                 <li><a href="#plans" className="text-[13px] text-white/40 hover:text-white/70 transition-colors no-underline">{t('home.footer.pricing')}</a></li>
+                )}
                 <li><Link to="/faq" className="text-[13px] text-white/40 hover:text-white/70 transition-colors no-underline">{t('home.footer.faq')}</Link></li>
               </ul>
             </div>

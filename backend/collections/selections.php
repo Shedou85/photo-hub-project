@@ -75,7 +75,7 @@ try {
         }
 
         // PRO gate for non-SELECTED labels
-        if ($label !== 'SELECTED') {
+        if (!UNLIMITED_ACCESS && $label !== 'SELECTED') {
             $userStmt = $pdo->prepare("SELECT plan FROM `User` WHERE id = ? LIMIT 1");
             $userStmt->execute([$userId]);
             $userData = $userStmt->fetch(PDO::FETCH_ASSOC);

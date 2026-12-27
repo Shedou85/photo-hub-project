@@ -197,7 +197,7 @@ try {
 
     // Safety check: reject very large images to prevent memory exhaustion
     $imageInfo = @getimagesizefromstring($imageData);
-    if ($imageInfo && $imageInfo[0] * $imageInfo[1] > 25000000) {
+    if ($imageInfo && !ensureImageMemory($imageInfo[0], $imageInfo[1])) {
         error_log('[preview] Image too large (' . $imageInfo[0] . 'x' . $imageInfo[1] . ') for photo ' . $photoId);
         previewError(422, 'Image too large to preview.');
     }

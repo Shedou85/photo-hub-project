@@ -103,7 +103,7 @@ if ($requestMethod === 'PATCH') {
             $notifStmt->execute([$collection['id']]);
             $notifData = $notifStmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($notifData && $notifData['emailNotifications'] && $notifData['plan'] === 'PRO'
+            if ($notifData && $notifData['emailNotifications'] && (UNLIMITED_ACCESS || $notifData['plan'] === 'PRO')
                 && !empty($notifData['photographerEmail'])) {
                 require_once __DIR__ . '/../helpers/mailer.php';
                 $collectionUrl = 'https://pixelforge.pro/collection/' . $collection['id'];

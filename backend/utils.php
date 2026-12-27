@@ -53,11 +53,35 @@ function safeDeleteUploadedFile($storagePath) {
 }
 
 /**
+ * Make sure PHP has enough memory to decode an image with GD, raising
+ * memory_limit for this request when needed.
+ *
+ * GD holds a decoded image at ~4 bytes per pixel; WebP decoding briefly needs a
+ * second copy. 9 bytes per pixel plus 32 MB covers both and the resized output.
+ *
+ * @return bool False if the image is over 110 MP or the limit cannot be raised
+ */
+function ensureImageMemory(int $width, int $height): bool {
+    if ($width * $height > 110000000) {
+        return false;
+    }
+
+    $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+    $needed = memory_get_usage(true) + $width * $height * 9 + 32 * 1024 * 1024;
+
+    if ($limit <= 0 || $limit >= $needed) {
+        return true;
+    }
+
+    return @ini_set('memory_limit', (string) $needed) !== false;
+}
+
+/**
  * Generate a JPEG thumbnail at 400px width and save to a temp file.
  *
  * Supports JPEG, PNG, and WebP source images. If WebP is not supported by the
  * installed GD build, the thumbnail is skipped and null is returned. Very large
- * images (width × height > 25,000,000 px) are also skipped to prevent memory
+ * images (see ensureImageMemory()) are also skipped to prevent memory
  * exhaustion. Failures always degrade gracefully — the original upload is never
  * affected.
  *
@@ -85,7 +109,7 @@ function generateThumbnail($sourcePath, $mimeType) {
     $srcHeight = $imageSize[1];
 
     // Skip very large images to prevent memory exhaustion
-    if ($srcWidth * $srcHeight > 25000000) {
+    if (!ensureImageMemory($srcWidth, $srcHeight)) {
         error_log("Thumbnail skipped: image too large ({$srcWidth}x{$srcHeight})");
         return null;
     }
@@ -154,6 +178,17 @@ function generateThumbnail($sourcePath, $mimeType) {
         return null;
     }
 
+    // GD drops EXIF, so bake the camera orientation into the pixels
+    if ($mimeType === 'image/jpeg' && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($sourcePath);
+        $angle = [3 => 180, 6 => -90, 8 => 90][$exif['Orientation'] ?? 1] ?? 0;
+        $rotated = $angle !== 0 ? imagerotate($thumbImage, $angle, 0) : false;
+        if ($rotated !== false) {
+            imagedestroy($thumbImage);
+            $thumbImage = $rotated;
+        }
+    }
+
     // Save as JPEG to a temp file (quality 85)
     $tmpThumbPath = sys_get_temp_dir() . '/thumb_' . uniqid('', true) . '.jpg';
     $saved = @imagejpeg($thumbImage, $tmpThumbPath, 85);
@@ -193,7 +228,7 @@ function generateLqip($sourcePath, $mimeType) {
     $srcHeight = $imageSize[1];
 
     // Skip very large images
-    if ($srcWidth * $srcHeight > 25000000) {
+    if (!ensureImageMemory($srcWidth, $srcHeight)) {
         return null;
     }
 
@@ -321,8 +356,11 @@ function handleFileUpload($file, $collectionId, $subdirectory = '') {
 
     // Generate and upload thumbnail
     $thumbnailKey = null;
+    $lqip = null;
     $tmpThumbPath = generateThumbnail($tmpPath, $mimeType);
     if ($tmpThumbPath !== null) {
+        // Build the LQIP from the thumbnail so the original is decoded only once
+        $lqip = generateLqip($tmpThumbPath, 'image/jpeg');
         $thumbSubPath = $subdirectory ? "/{$subdirectory}/thumbs" : '/thumbs';
         $thumbObjectKey = "collections/{$collectionId}{$thumbSubPath}/{$newId}_thumb.jpg";
         try {
@@ -334,9 +372,6 @@ function handleFileUpload($file, $collectionId, $subdirectory = '') {
             @unlink($tmpThumbPath);
         }
     }
-
-    // Generate LQIP from original upload
-    $lqip = generateLqip($tmpPath, $mimeType);
 
     return [
         'ok'            => true,

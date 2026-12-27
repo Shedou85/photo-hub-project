@@ -167,7 +167,7 @@ try {
                 $wmCheckStmt = $pdo->prepare("SELECT c.status, u.plan FROM `Collection` c JOIN `User` u ON c.userId = u.id WHERE c.id = ? LIMIT 1");
                 $wmCheckStmt->execute([$collectionId]);
                 $wmCheckData = $wmCheckStmt->fetch(PDO::FETCH_ASSOC);
-                if ($wmCheckData && $wmCheckData['status'] === 'SELECTING' && $wmCheckData['plan'] === 'PRO') {
+                if ($wmCheckData && $wmCheckData['status'] === 'SELECTING' && (UNLIMITED_ACCESS || $wmCheckData['plan'] === 'PRO')) {
                     $wmImage = null;
                     $wmTmpPath = null;
                     try {
