@@ -8,6 +8,7 @@ import ActivityStats from "../components/ActivityStats";
 import EditProfileModal from "../components/settings/EditProfileModal";
 import SecurityModal from "../components/settings/SecurityModal";
 import BrandingModal from "../components/settings/BrandingModal";
+import PublicProfileModal from "../components/settings/PublicProfileModal";
 
 const UNLIMITED_ACCESS = true;
 
@@ -205,7 +206,7 @@ function ProfilePage() {
       </h3>
 
       {/* ── Settings Grid ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <SettingsGridCard
           icon={
             <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -245,6 +246,19 @@ function ProfilePage() {
           badge="Professional"
           onClick={() => setActiveModal('branding')}
         />
+
+        <SettingsGridCard
+          icon={
+            <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.5 3.75 5.5 3.75 9S14.5 18.5 12 21c-2.5-2.5-3.75-5.5-3.75-9S9.5 5.5 12 3Z" />
+            </svg>
+          }
+          title={t('publicProfile.cardTitle')}
+          subtitle={t('publicProfile.cardDesc')}
+          buttonLabel={t('publicProfile.cardBtn')}
+          accentBorder="border-t-amber-500/40"
+          onClick={() => setActiveModal('publicProfile')}
+        />
       </div>
 
       {/* ── Modals ── */}
@@ -261,6 +275,9 @@ function ProfilePage() {
           onClose={() => setActiveModal(null)}
           onSave={login}
         />
+      )}
+      {activeModal === 'publicProfile' && (
+        <PublicProfileModal onClose={() => setActiveModal(null)} />
       )}
       {activeModal === 'branding' && (
         <BrandingModal

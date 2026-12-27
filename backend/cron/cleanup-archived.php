@@ -51,11 +51,12 @@ try {
         // Collect all R2 keys for batch deletion (edited photos only — originals already cleaned)
         $r2Keys = [];
 
-        $editedStmt = $pdo->prepare("SELECT storagePath, thumbnailPath FROM `EditedPhoto` WHERE collectionId = ?");
+        $editedStmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM `EditedPhoto` WHERE collectionId = ?");
         $editedStmt->execute([$collectionId]);
         foreach ($editedStmt->fetchAll(PDO::FETCH_ASSOC) as $edited) {
             if (!empty($edited['storagePath'])) $r2Keys[] = $edited['storagePath'];
             if (!empty($edited['thumbnailPath'])) $r2Keys[] = $edited['thumbnailPath'];
+            $r2Keys[] = portfolioPreviewKey($collectionId, $edited['id']);
         }
 
         // Also check for any remaining Photo files (edge case: originals cleanup didn't run)

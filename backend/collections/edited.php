@@ -121,6 +121,7 @@ try {
         if (!empty($editedPhoto['thumbnailPath'])) {
             safeDeleteUploadedFile($editedPhoto['thumbnailPath']);
         }
+        safeDeleteUploadedFile(portfolioPreviewKey($collectionId, $editedPhotoId));
 
         $pdo->prepare("DELETE FROM `EditedPhoto` WHERE id = ? AND collectionId = ?")->execute([$editedPhotoId, $collectionId]);
 

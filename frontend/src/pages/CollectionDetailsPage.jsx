@@ -9,6 +9,7 @@ import Badge from '../components/primitives/Badge';
 import Accordion from '../components/Accordion';
 import SEO from '../components/SEO';
 import PromotionalConsentModal from '../components/collection/PromotionalConsentModal';
+import PortfolioSettings from '../components/collection/PortfolioSettings';
 import SortablePhotoGrid from '../components/collection/SortablePhotoGrid';
 import CollectionAnalytics from '../components/collection/CollectionAnalytics';
 import OptimizedImage from '../components/primitives/OptimizedImage';
@@ -1305,6 +1306,10 @@ function CollectionDetailsPage() {
             }}
           />
         </Accordion>
+      )}
+
+      {editedPhotos.length > 0 && ['DELIVERED', 'DOWNLOADED'].includes(collection.status) && (
+        <PortfolioSettings collectionId={collection.id} />
       )}
 
       {/* ── Edited Photos Grid (DELIVERED/DOWNLOADED) ── */}

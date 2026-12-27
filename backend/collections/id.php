@@ -372,11 +372,12 @@ try {
             $r2Keys[] = 'collections/' . $collectionId . '/watermarked/' . $photo['id'] . '_wm_full.jpg';
         }
 
-        $editedStmt = $pdo->prepare("SELECT storagePath, thumbnailPath FROM EditedPhoto WHERE collectionId = ?");
+        $editedStmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM EditedPhoto WHERE collectionId = ?");
         $editedStmt->execute([$collectionId]);
         foreach ($editedStmt->fetchAll(PDO::FETCH_ASSOC) as $edited) {
             if (!empty($edited['storagePath'])) $r2Keys[] = $edited['storagePath'];
             if (!empty($edited['thumbnailPath'])) $r2Keys[] = $edited['thumbnailPath'];
+            $r2Keys[] = portfolioPreviewKey($collectionId, $edited['id']);
         }
 
         // Batch delete all R2 objects (1 API call per 1000 keys instead of individual calls)

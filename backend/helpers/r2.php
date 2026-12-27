@@ -208,6 +208,23 @@ function r2GetUrl(string $objectKey): string
 }
 
 /**
+ * Returns whether an object exists in R2.
+ */
+function r2Exists(string $objectKey): bool
+{
+    return getR2Client()->doesObjectExist(getR2Config()['bucket'], $objectKey);
+}
+
+/**
+ * Key of the reduced-size preview shown in public portfolio galleries.
+ * Created on first view, so the object may not exist.
+ */
+function portfolioPreviewKey(string $collectionId, string $photoId): string
+{
+    return "collections/{$collectionId}/edited/previews/{$photoId}.jpg";
+}
+
+/**
  * Returns the size in bytes of an R2 object via a HEAD request.
  *
  * @param  string $objectKey  Key of the object.

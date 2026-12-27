@@ -238,6 +238,10 @@ switch ($requestUri) {
         }
         break;
 
+    case '/profile/public':
+        require_once __DIR__ . '/profile/public-settings.php';
+        break;
+
     case '/profile/branding/logo':
         if ($requestMethod == 'POST') {
             require_once __DIR__ . '/profile/branding-logo.php';
@@ -423,6 +427,12 @@ switch ($requestUri) {
             break;
         }
 
+        // Handle /u/{username}[/{collectionId}[/{photoId}]] — public profiles, no auth
+        if (strpos($requestUri, '/u/') === 0) {
+            require_once __DIR__ . '/profile/public-view.php';
+            break;
+        }
+
         // Handle /collections/{id} and sub-routes
         if (strpos($requestUri, '/collections/') === 0) {
             $uriParts = explode('/', ltrim($requestUri, '/'));
@@ -450,6 +460,9 @@ switch ($requestUri) {
                     break;
                 case 'promotional':
                     require_once __DIR__ . '/collections/promotional.php';
+                    break;
+                case 'portfolio':
+                    require_once __DIR__ . '/collections/portfolio.php';
                     break;
                 case 'reorder':
                     require_once __DIR__ . '/collections/reorder.php';

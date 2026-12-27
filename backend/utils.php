@@ -77,7 +77,7 @@ function ensureImageMemory(int $width, int $height): bool {
 }
 
 /**
- * Generate a JPEG thumbnail at 400px width and save to a temp file.
+ * Generate a JPEG thumbnail (400px wide by default) and save to a temp file.
  *
  * Supports JPEG, PNG, and WebP source images. If WebP is not supported by the
  * installed GD build, the thumbnail is skipped and null is returned. Very large
@@ -87,11 +87,12 @@ function ensureImageMemory(int $width, int $height): bool {
  *
  * @param string $sourcePath  Absolute path to the source file (can be a temp upload)
  * @param string $mimeType    Validated MIME type: image/jpeg, image/png, or image/webp
+ * @param int    $maxWidth    Maximum output width in pixels
  * @return string|null  Absolute path to the generated temp thumbnail file,
  *                      or null if generation was skipped or failed.
  *                      Caller is responsible for deleting the temp file after use.
  */
-function generateThumbnail($sourcePath, $mimeType) {
+function generateThumbnail($sourcePath, $mimeType, int $maxWidth = 400) {
     // Require GD extension
     if (!function_exists('imagecreatefromjpeg')) {
         error_log("Thumbnail skipped: GD extension not available");
@@ -147,8 +148,8 @@ function generateThumbnail($sourcePath, $mimeType) {
         return null;
     }
 
-    // Compute thumbnail dimensions preserving aspect ratio (max 400px wide)
-    $thumbWidth  = min(400, $srcWidth);
+    // Compute thumbnail dimensions preserving aspect ratio
+    $thumbWidth  = min($maxWidth, $srcWidth);
     $thumbHeight = (int) round($srcHeight * ($thumbWidth / $srcWidth));
 
     // Create thumbnail canvas and resample

@@ -31,6 +31,8 @@ const AdminPage = lazy(() => import('./pages/AdminPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
+const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
+const PublicGalleryPage = lazy(() => import('./pages/PublicGalleryPage'));
 
 // Landing visitors: fetch the page while the session check is still running
 if (window.location.pathname === '/') loadHomePage().catch(() => {});
@@ -112,6 +114,9 @@ function App() {
       <Route path="/admin" element={<AdminRoute><ResponsiveLayout /></AdminRoute>}>
         <Route index element={<AdminPage />} />
       </Route>
+      {/* Photographer profiles; every fixed path above wins over these */}
+      <Route path="/:username" element={<PublicProfilePage />} />
+      <Route path="/:username/:collectionId" element={<PublicGalleryPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     </Suspense>
