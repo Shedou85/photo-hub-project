@@ -3,13 +3,16 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import PortfolioPhoto from './PortfolioPhoto';
 
-const CONTAINER_SIZES = '(min-width: 1400px) 1340px, 100vw';
-const LARGE_SIZES = '(min-width: 1400px) 890px, (min-width: 768px) 66vw, 100vw';
-const HALF_SIZES = '(min-width: 1400px) 670px, 50vw';
-const SMALL_SIZES = '(min-width: 1400px) 440px, (min-width: 768px) 33vw, 50vw';
+const FULL_SIZES = '(min-width: 1400px) 640px, (min-width: 768px) 46vw, 92vw';
+const LARGE_SIZES = '(min-width: 1400px) 430px, (min-width: 768px) 31vw, 92vw';
+const SMALL_SIZES = '(min-width: 1400px) 320px, (min-width: 768px) 23vw, 46vw';
+const ROW_SIZES = '(min-width: 1400px) 430px, (min-width: 768px) 31vw, 92vw';
 
-/** A collection laid out like an open photo album: one large photo and two smaller ones. */
-function AlbumSpread({ username, collection, photos, titleClassName }) {
+/**
+ * A collection card laid out like an album page: one large photo and two smaller ones.
+ * With `wide` the card spans the page, so its photos stand in one even row instead.
+ */
+function AlbumSpread({ username, collection, photos, wide = false, titleClassName }) {
   const { t } = useTranslation();
   const shown = photos.length >= 3 ? photos.slice(0, 3) : photos;
   const isSpread = shown.length === 3;
@@ -20,31 +23,41 @@ function AlbumSpread({ username, collection, photos, titleClassName }) {
       <Link
         to={`/${username}/${collection.id}`}
         aria-labelledby={titleId}
-        className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+        className="group block h-full p-3 sm:p-4 rounded-lg bg-white/[0.05] border border-white/10 hover:bg-white/[0.08] hover:border-white/20 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
-        <div className={clsx('grid gap-1.5 sm:gap-2', shown.length > 1 && 'grid-cols-2', isSpread && 'md:grid-cols-3')}>
+        {/* Side by side, all cards keep the same photo area however many photos they have */}
+        <div
+          className={clsx(
+            'grid gap-2 sm:gap-3',
+            shown.length > 1 && 'grid-cols-2',
+            isSpread && 'md:grid-cols-3',
+            !wide && 'md:aspect-[9/4]',
+            !wide && isSpread && 'md:grid-rows-2'
+          )}
+        >
           {shown.map((photo, index) => {
             const isLarge = isSpread && index === 0;
             return (
               <div
                 key={photo.id}
                 className={clsx(
-                  'relative overflow-hidden bg-viewer-raised aspect-[3/2]',
-                  isLarge && 'col-span-2 md:row-span-2 md:aspect-auto'
+                  'relative overflow-hidden rounded-sm border border-white/20 bg-viewer-raised aspect-[3/2]',
+                  !wide && 'md:aspect-auto',
+                  isLarge && (wide ? 'col-span-2 md:col-span-1' : 'col-span-2 md:row-span-2')
                 )}
               >
                 <PortfolioPhoto
                   username={username}
                   collectionId={collection.id}
                   photo={photo}
-                  sizes={isLarge ? LARGE_SIZES : isSpread ? SMALL_SIZES : shown.length === 2 ? HALF_SIZES : CONTAINER_SIZES}
+                  sizes={wide ? ROW_SIZES : isLarge ? LARGE_SIZES : shown.length > 1 ? SMALL_SIZES : FULL_SIZES}
                 />
               </div>
             );
           })}
         </div>
-        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
-          <h3 id={titleId} className={clsx('text-xl sm:text-2xl text-white break-words min-w-0', titleClassName)}>
+        <div className="mt-4 px-1 pb-1 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
+          <h3 id={titleId} className={clsx('text-xl text-white break-words min-w-0', titleClassName)}>
             {collection.title}
           </h3>
           <span className="text-sm text-viewer-muted underline underline-offset-4 decoration-white/30 group-hover:text-white group-hover:decoration-white transition-colors">

@@ -36,6 +36,9 @@ function PublicProfilePage() {
   const spreadPhotos = (collection) =>
     collection === newest && collection.photos.length > 3 ? collection.photos.slice(1) : collection.photos;
 
+  // A single collection with a full set of photos spans the page
+  const isWide = collections.length === 1 && spreadPhotos(newest).length >= 3;
+
   return (
     <div className="min-h-screen bg-viewer font-sans text-white">
       <SEO
@@ -101,13 +104,14 @@ function PublicProfilePage() {
         <section className={clsx(CONTAINER_CLASSES, 'pt-16 sm:pt-24')}>
           <h2 className={clsx('text-2xl sm:text-3xl mb-6 sm:mb-8', headingFont)}>{t('publicProfile.portfolio')}</h2>
           {collections.length > 0 ? (
-            <div className="space-y-14 sm:space-y-24">
+            <div className={clsx('grid gap-5 sm:gap-6', !isWide && 'md:grid-cols-2')}>
               {collections.map((collection) => (
                 <AlbumSpread
                   key={collection.id}
                   username={profile.username}
                   collection={collection}
                   photos={spreadPhotos(collection)}
+                  wide={isWide}
                   titleClassName={headingFont}
                 />
               ))}
