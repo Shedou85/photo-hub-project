@@ -1,17 +1,19 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from './primitives/Button';
+import ClientLanguageSelect from './ClientLanguageSelect';
 
 /**
  * New collection: either for a client to choose photos from, or a finished one
  * that goes straight to the public profile.
  */
 function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialReady = false }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [isReady, setIsReady] = useState(initialReady);
   const [name, setName] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
+  const [clientLocale, setClientLocale] = useState(i18n.resolvedLanguage);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -33,6 +35,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
         name: name.trim(),
         clientName: (!isReady && clientName.trim()) || null,
         clientEmail: (!isReady && clientEmail.trim()) || null,
+        clientLocale: isReady ? null : clientLocale,
         isPortfolioOnly: isReady,
       });
     } catch {
@@ -50,7 +53,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
       aria-modal="true"
       aria-labelledby="create-collection-modal-title"
     >
-      <div className="bg-surface-dark border border-white/10 rounded-[10px] shadow-xl w-full max-w-md mx-4">
+      <div className="bg-surface-dark border border-white/10 rounded-[10px] shadow-xl w-full max-w-md mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {/* Header */}
         <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between">
           <h2 id="create-collection-modal-title" className="text-lg font-bold text-white m-0">
@@ -133,6 +136,12 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
                 className="w-full py-2.5 px-4 text-sm text-white bg-white/[0.06] border border-white/[0.12] focus:border-indigo-500/70 focus:bg-white/[0.08] focus:ring-2 focus:ring-indigo-500/20 rounded-lg outline-none transition-all duration-150 placeholder:text-white/20"
                 placeholder={t('collections.clientEmailPlaceholder')}
               />
+            </div>
+            <div>
+              <label htmlFor="modal-client-language" className="block mb-1.5 text-sm font-semibold text-white/60">
+                {t('collections.clientLanguageLabel')}
+              </label>
+              <ClientLanguageSelect id="modal-client-language" value={clientLocale} onChange={setClientLocale} />
             </div>
             </>)}
           </div>

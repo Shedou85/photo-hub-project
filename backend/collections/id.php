@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
+require_once __DIR__ . '/../helpers/locale.php';
 require_once __DIR__ . '/../helpers/account-limits.php';
 require_once __DIR__ . '/../helpers/storage-cleanup.php';
 require_once __DIR__ . '/../helpers/watermark.php';
@@ -42,7 +43,7 @@ try {
     if ($method === 'GET') {
         if ($isAdmin) {
             $stmt = $pdo->prepare("
-                SELECT id, name, status, clientName, clientEmail, shareId, deliveryToken, coverPhotoId, originalsCleanupAt, autoArchiveAt, archivedAt, deleteAt, sourceFolder, lightroomPath, expiresAt, allowPromotionalUse, password, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt
+                SELECT id, name, status, clientName, clientEmail, clientLocale, shareId, deliveryToken, coverPhotoId, originalsCleanupAt, autoArchiveAt, archivedAt, deleteAt, sourceFolder, lightroomPath, expiresAt, allowPromotionalUse, password, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt
                 FROM `Collection`
                 WHERE id = ?
                 LIMIT 1
@@ -50,7 +51,7 @@ try {
             $stmt->execute([$collectionId]);
         } else {
             $stmt = $pdo->prepare("
-                SELECT id, name, status, clientName, clientEmail, shareId, deliveryToken, coverPhotoId, originalsCleanupAt, autoArchiveAt, archivedAt, deleteAt, sourceFolder, lightroomPath, expiresAt, allowPromotionalUse, password, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt
+                SELECT id, name, status, clientName, clientEmail, clientLocale, shareId, deliveryToken, coverPhotoId, originalsCleanupAt, autoArchiveAt, archivedAt, deleteAt, sourceFolder, lightroomPath, expiresAt, allowPromotionalUse, password, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt
                 FROM `Collection`
                 WHERE id = ? AND userId = ?
                 LIMIT 1
@@ -91,7 +92,7 @@ try {
         // handlers (zip-download.php, photo-download.php) on first client download.
         // This prevents photographers from manually marking collections as downloaded.
         $validStatuses = ['DRAFT', 'SELECTING', 'REVIEWING', 'DELIVERED', 'ARCHIVED'];
-        $allowed = ['name', 'clientName', 'clientEmail', 'expiresAt', 'allowPromotionalUse', 'sourceFolder', 'lightroomPath'];
+        $allowed = ['name', 'clientName', 'clientEmail', 'clientLocale', 'expiresAt', 'allowPromotionalUse', 'sourceFolder', 'lightroomPath'];
 
         if (array_key_exists('clientEmail', $data)) {
             $data['clientEmail'] = readClientEmail($data['clientEmail']);
@@ -100,6 +101,10 @@ try {
                 echo json_encode(["error" => "CLIENT_EMAIL_INVALID"]);
                 exit;
             }
+        }
+
+        if (array_key_exists('clientLocale', $data)) {
+            $data['clientLocale'] = readLocale($data['clientLocale']);
         }
 
         $setParts = [];
@@ -264,7 +269,7 @@ try {
             ->execute($params);
 
         $stmt = $pdo->prepare("
-            SELECT id, name, status, clientName, clientEmail, shareId, deliveryToken, coverPhotoId, originalsCleanupAt, autoArchiveAt, archivedAt, deleteAt, sourceFolder, lightroomPath, expiresAt, allowPromotionalUse, password, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt
+            SELECT id, name, status, clientName, clientEmail, clientLocale, shareId, deliveryToken, coverPhotoId, originalsCleanupAt, autoArchiveAt, archivedAt, deleteAt, sourceFolder, lightroomPath, expiresAt, allowPromotionalUse, password, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt
             FROM `Collection`
             WHERE id = ? AND userId = ?
             LIMIT 1
@@ -296,7 +301,7 @@ try {
                 try {
                     $notifStmt = $pdo->prepare("
                         SELECT c.emailNotifications, c.name AS collectionName,
-                               c.clientEmail, c.clientName, c.deliveryToken, u.plan
+                               c.clientEmail, c.clientName, c.clientLocale, c.deliveryToken, u.locale, u.plan
                         FROM `Collection` c
                         JOIN `User` u ON c.userId = u.id
                         WHERE c.id = ? LIMIT 1
@@ -309,11 +314,13 @@ try {
                         && mayEmailClient($userId, $notifData['clientEmail'])) {
                         require_once __DIR__ . '/../helpers/mailer.php';
                         $deliveryUrl = 'https://pixelforge.pro/deliver/' . $notifData['deliveryToken'];
-                        sendDeliveryReadyEmail(
+                        sendMailMessage(
+                            'deliveryReady',
+                            [$notifData['clientLocale'], $notifData['locale']],
                             $notifData['clientEmail'],
                             $notifData['clientName'] ?? '',
-                            $notifData['collectionName'],
-                            $deliveryUrl
+                            $deliveryUrl,
+                            $notifData['collectionName']
                         );
                     }
                 } catch (\Throwable $e) {
@@ -337,7 +344,7 @@ try {
                 try {
                     $notifStmt = $pdo->prepare("
                         SELECT c.emailNotifications, c.name AS collectionName,
-                               c.clientEmail, c.clientName, c.shareId, u.plan
+                               c.clientEmail, c.clientName, c.clientLocale, c.shareId, u.locale, u.plan
                         FROM `Collection` c
                         JOIN `User` u ON c.userId = u.id
                         WHERE c.id = ? LIMIT 1
@@ -350,11 +357,13 @@ try {
                         && mayEmailClient($userId, $notifData['clientEmail'])) {
                         require_once __DIR__ . '/../helpers/mailer.php';
                         $shareUrl = 'https://pixelforge.pro/share/' . $notifData['shareId'];
-                        sendSelectionReadyEmail(
+                        sendMailMessage(
+                            'selectionReady',
+                            [$notifData['clientLocale'], $notifData['locale']],
                             $notifData['clientEmail'],
                             $notifData['clientName'] ?? '',
-                            $notifData['collectionName'],
-                            $shareUrl
+                            $shareUrl,
+                            $notifData['collectionName']
                         );
                     }
                 } catch (\Throwable $e) {

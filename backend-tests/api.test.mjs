@@ -185,3 +185,64 @@ test('the profile sitemap lists public profiles only', async () => {
   assert.match(text, /<loc>https:\/\/pixelforge\.pro\/visible<\/loc>/);
   assert.doesNotMatch(text, /hidden|@/);
 });
+
+test('account emails come in the language of the page, then of the account', async () => {
+  await app.clearRateLimits();
+  app.takeMails();
+  const call = app.browser();
+  const email = 'fresh@example.test';
+  assert.equal((await call('POST', '/register', { email, password: PASSWORD, locale: 'lt' })).json.emailSent, true);
+  await call('POST', '/forgot-password', { email });
+  await call('POST', '/forgot-password', { email, locale: 'ru' });
+  await call('POST', '/resend-verification', { email, locale: 'xx' });
+  assert.deepEqual(app.takeMails().map((mail) => mail.subject), [
+    'Patvirtinkite „PixelForge“ paskyrą', 'Pakeiskite „PixelForge“ slaptažodį', 'Смена пароля PixelForge', 'Patvirtinkite „PixelForge“ paskyrą',
+  ]);
+});
+
+test('collection emails use the language of the client and of the photographer', async () => {
+  await addUser('polyglot', { name: 'Ann' });
+  const call = await signIn('polyglot');
+  assert.equal((await call('PATCH', '/profile/me', { locale: 'de' })).status, 400);
+  assert.equal((await call('PATCH', '/profile/me', { locale: 'ru' })).json.user.locale, 'ru');
+  assert.equal((await call('GET', '/auth/me')).json.user.locale, 'ru');
+
+  const created = await call('POST', '/collections', {
+    name: 'A & <b>', clientName: 'Jonas {collection}', clientEmail: 'client@example.test', clientLocale: 'lt',
+  });
+  const { id, shareId } = created.json.collection;
+  const url = `/collections/${id}`;
+  await app.sql(`UPDATE Collection SET emailNotifications = 1 WHERE id = '${id}'`);
+  await addPhoto('Photo', 'poly1', id);
+  await addPhoto('EditedPhoto', 'poly2', id);
+  app.takeMails();
+
+  await call('PATCH', url, { status: 'SELECTING' });
+  await app.browser()('PATCH', `/share/${shareId}`, { status: 'REVIEWING' });
+  assert.equal((await call('PATCH', url, { clientLocale: 'xx' })).json.collection.clientLocale, null);
+  await call('PATCH', url, { status: 'DELIVERED' });
+  const [{ deliveryToken }] = await app.sql(`SELECT deliveryToken FROM Collection WHERE id = '${id}'`);
+  await app.browser()('GET', `/deliver/${deliveryToken}/zip`);
+
+  const mails = app.takeMails();
+  assert.deepEqual(mails.map((mail) => [mail.to, mail.subject]), [
+    ['client@example.test', 'Jūsų galerija paruošta: A & <b>'],
+    ['polyglot@example.test', 'Клиент выбрал фотографии: A & <b>'],
+    ['client@example.test', 'Ваши фотографии готовы: A & <b>'],
+    ['polyglot@example.test', 'Клиент скачал фотографии: A & <b>'],
+  ]);
+  assert.match(mails[0].html, /lang="lt"[\s\S]*A &amp; &lt;b&gt;<\/strong>/);
+  assert.match(mails[0].text, new RegExp(`https://pixelforge\\.pro/share/${shareId}`));
+  assert.match(mails[2].text, /Здравствуйте, Jonas \{collection\}!/);
+  for (const mail of mails) assert.doesNotMatch(mail.html, /<b>/);
+});
+
+test('every email exists in every language', async () => {
+  const missing = await app.runCode(`<?php
+    require '/app/helpers/locale.php';
+    require '/app/helpers/mail-texts.php';
+    foreach (MAIL_TEXTS + ['common' => MAIL_COMMON_TEXTS] as $type => $texts)
+      foreach (SUPPORTED_LOCALES as $locale)
+        if (array_diff_key($texts['en'], array_filter($texts[$locale] ?? []))) echo "$type/$locale ";`);
+  assert.equal(missing, '');
+});

@@ -16,7 +16,7 @@ try {
 
     $stmt = $pdo->prepare("
         SELECT id, name, email, bio, createdAt, plan, role, subscriptionStatus, trialEndsAt, planDowngradedAt, subscriptionEndsAt, stripeCustomerId, collectionsCreatedCount, emailVerified,
-               brandingLogoUrl, brandingColor, brandingSettings,
+               brandingLogoUrl, brandingColor, brandingSettings, locale,
                (password IS NOT NULL) AS hasPassword
         FROM `User`
         WHERE id = ?

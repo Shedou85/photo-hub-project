@@ -68,7 +68,22 @@ class Google_Client {
         return ['sub' => $id, 'email' => $email, 'email_verified' => true];
     }
 }
-return ['google_client_id' => 'test'];`;
+return ['google_client_id' => 'test', 'smtp' => array_fill_keys(['host', 'username', 'password', 'port', 'from', 'fromName'], 'x')];`;
+
+// Writes the emails to a file instead of sending them
+const MAILER_STUB = `<?php
+namespace PHPMailer\\PHPMailer;
+#[\\AllowDynamicProperties]
+class PHPMailer {
+    const ENCRYPTION_SMTPS = 'ssl';
+    public $to;
+    function addAddress($email, $name = '') { $this->to = $email; }
+    function __call($method, $arguments) {}
+    function send() {
+        file_put_contents('/mails.jsonl', json_encode(['to' => $this->to, 'subject' => $this->Subject, 'html' => $this->Body, 'text' => $this->AltBody]) . "\\n", FILE_APPEND);
+        return true;
+    }
+}`;
 
 // Builds SQLite tables from the MariaDB schema
 const SCHEMA_SCRIPT = `<?php
@@ -116,7 +131,8 @@ export async function startBackend() {
   php.writeFile('/app/helpers/watermark.php', watermark.replaceAll('imagettfbbox(', 'fakeTextBox(').replaceAll('imagettftext(', 'fakeTextBox(')
     + '\nfunction fakeTextBox(...$args) { return [0, 0, 100, 0, 100, -20, 0, -20]; }\n');
   php.writeFile('/app/helpers/csrf.php', "<?php function requireCsrfToken() {} function generateCsrfToken() { return 'x'; }");
-  php.writeFile('/app/vendor/autoload.php', VENDOR_STUB);
+  php.writeFile('/app/vendor/mailer.php', MAILER_STUB);
+  php.writeFile('/app/vendor/autoload.php', `${VENDOR_STUB}\nrequire_once __DIR__ . '/mailer.php';`);
   php.writeFile('/app/config.php', CONFIG_STUB);
   php.writeFile('/app/db.php', DB_STUB);
   php.writeFile('/schema.sql', fs.readFileSync(path.join(BACKEND, '../database_schema.sql'), 'utf8').replaceAll('\r', ''));
@@ -163,10 +179,18 @@ export async function startBackend() {
   return {
     sql,
     browser,
+    runCode,
     runFile: (name) => runFile(`/app/${name}`),
     passwordHash: (password) => runCode(`<?php echo password_hash('${password}', PASSWORD_BCRYPT, ['cost' => 4]);`),
     putJpeg: (key) => runCode(`<?php $i = imagecreatetruecolor(900, 600); imagejpeg($i, '${file(key)}');`),
     clearRateLimits: () => runCode("<?php array_map('unlink', glob(sys_get_temp_dir() . '/photohub_ratelimit/*'));"),
+    /** Emails sent since the last call. */
+    takeMails: () => {
+      if (!php.fileExists('/mails.jsonl')) return [];
+      const lines = php.readFileAsText('/mails.jsonl').trim().split('\n');
+      php.unlink('/mails.jsonl');
+      return lines.map((line) => JSON.parse(line));
+    },
     hasFile: (key) => php.fileExists(file(key)),
   };
 }

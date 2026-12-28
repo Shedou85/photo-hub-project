@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
+require_once __DIR__ . '/../helpers/locale.php';
 require_once __DIR__ . '/../helpers/account-limits.php';
 
 header('Content-Type: application/json');
@@ -132,6 +133,7 @@ try {
         $name = $data['name'] ?? null;
         $clientName = $data['clientName'] ?? null;
         $clientEmail = readClientEmail($data['clientEmail'] ?? null);
+        $clientLocale = readLocale($data['clientLocale'] ?? null);
         // A finished collection for the public profile: no client, no selection step
         $isPortfolioOnly = ($data['isPortfolioOnly'] ?? false) === true;
         $status = $isPortfolioOnly ? 'DELIVERED' : 'DRAFT';
@@ -222,11 +224,11 @@ try {
         $currentDateTime = date('Y-m-d H:i:s.v');
 
         $stmt = $pdo->prepare("
-            INSERT INTO `Collection` (id, name, clientName, clientEmail, userId, createdAt, updatedAt, shareId, status, isPortfolioOnly, portfolioTitle)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO `Collection` (id, name, clientName, clientEmail, clientLocale, userId, createdAt, updatedAt, shareId, status, isPortfolioOnly, portfolioTitle)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
-            $collectionId, $name, $clientName, $clientEmail, $userId, $currentDateTime, $currentDateTime, $shareId,
+            $collectionId, $name, $clientName, $clientEmail, $clientLocale, $userId, $currentDateTime, $currentDateTime, $shareId,
             $status, $isPortfolioOnly ? 1 : 0,
             // The name is a suggested public title here, because it was not given for a client
             $isPortfolioOnly ? mb_substr($name, 0, 120) : null,

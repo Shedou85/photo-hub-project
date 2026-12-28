@@ -24,7 +24,7 @@ if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 try {
     $pdo = getDbConnection();
 
-    $stmt = $pdo->prepare("SELECT id, email, name FROM `User` WHERE email = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, email, name, locale FROM `User` WHERE email = ? LIMIT 1");
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -44,10 +44,10 @@ try {
     $stmt->execute([$hashedToken, $expires, $user['id']]);
 
     $resetUrl = 'https://pixelforge.pro/reset-password?token=' . urlencode($rawToken);
-    $toName   = $user['name'] ?? $user['email'];
+    $toName   = $user['name'] ?? '';
 
     require_once __DIR__ . '/../helpers/mailer.php';
-    sendPasswordResetEmail($user['email'], $toName, $resetUrl);
+    sendMailMessage('passwordReset', [$data['locale'] ?? null, $user['locale']], $user['email'], $toName, $resetUrl);
 
     echo json_encode(['status' => 'OK']);
 

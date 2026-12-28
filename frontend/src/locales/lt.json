@@ -286,6 +286,7 @@
     "descLabel": "Aprašymas (neprivaloma)",
     "clientNameLabel": "Kliento vardas",
     "clientEmailLabel": "Kliento el. paštas",
+    "clientLanguageLabel": "Laiškų klientui kalba",
     "clientNamePlaceholder": "pvz. Jonas Jonaitis",
     "clientEmailPlaceholder": "pvz. jonas@pavyzdys.lt",
     "optional": "neprivaloma",

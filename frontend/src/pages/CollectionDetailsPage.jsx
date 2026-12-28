@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from '../contexts/AuthContext';
 import { PHOTO_GRID_CLASSES } from '../constants/styles';
 import Button from '../components/primitives/Button';
+import ClientLanguageSelect from '../components/ClientLanguageSelect';
 import Badge from '../components/primitives/Badge';
 import Accordion from '../components/Accordion';
 import SEO from '../components/SEO';
@@ -30,7 +31,7 @@ const DELETE_CONFIRM_DURATION = 8000;
 
 function CollectionDetailsPage() {
   const { id } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fileInputRef = useRef(null);
   const editedFileInputRef = useRef(null);
 
@@ -84,6 +85,7 @@ function CollectionDetailsPage() {
   const [editName, setEditName] = useState('');
   const [editClientName, setEditClientName] = useState('');
   const [editClientEmail, setEditClientEmail] = useState('');
+  const [editClientLocale, setEditClientLocale] = useState('');
   const [editSourceFolder, setEditSourceFolder] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
@@ -182,6 +184,7 @@ function CollectionDetailsPage() {
     setEditName(collection.name || '');
     setEditClientName(collection.clientName || '');
     setEditClientEmail(collection.clientEmail || '');
+    setEditClientLocale(collection.clientLocale || i18n.resolvedLanguage);
     setEditSourceFolder(collection.sourceFolder || '');
     const opening = !showEditForm;
     setShowEditForm(opening);
@@ -207,6 +210,7 @@ function CollectionDetailsPage() {
         name: editName,
         clientName: editClientName,
         clientEmail: editClientEmail,
+        clientLocale: editClientLocale,
         sourceFolder: editSourceFolder,
       });
       if (success) {
@@ -864,6 +868,10 @@ function CollectionDetailsPage() {
                 onChange={e => setEditClientEmail(e.target.value)}
                 className="w-full bg-white/[0.06] border border-white/[0.12] rounded px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500/70 placeholder:text-white/20"
               />
+            </div>
+            <div>
+              <label htmlFor="edit-client-language" className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collections.clientLanguageLabel')}</label>
+              <ClientLanguageSelect id="edit-client-language" value={editClientLocale} onChange={setEditClientLocale} />
             </div>
             <div>
               <label className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editSourceFolder')}</label>

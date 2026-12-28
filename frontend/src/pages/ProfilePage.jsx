@@ -85,7 +85,7 @@ function SettingsGridCard({ icon, title, subtitle, buttonLabel, accentBorder, to
 // ============================================================
 function ProfilePage() {
   const { user, login, logout } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [resending, setResending] = useState(false);
   const [resendSent, setResendSent] = useState(false);
@@ -98,7 +98,7 @@ function ProfilePage() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: user.email }),
+        body: JSON.stringify({ email: user.email, locale: i18n.resolvedLanguage }),
       });
       setResendSent(true);
     } catch {

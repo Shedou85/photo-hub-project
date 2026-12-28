@@ -20,7 +20,7 @@ function RegisterPage() {
   const selectedPlan = searchParams.get('plan');
   const prefillEmail = searchParams.get('email');
   const { login } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     if (prefillEmail && !email) setEmail(prefillEmail);
@@ -142,7 +142,7 @@ function RegisterPage() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password, ...(selectedPlan && { plan: selectedPlan }) }),
+          body: JSON.stringify({ email, password, locale: i18n.resolvedLanguage, ...(selectedPlan && { plan: selectedPlan }) }),
         }
       );
 

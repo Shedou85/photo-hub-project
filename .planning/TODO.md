@@ -123,7 +123,6 @@ No formal API docs.
 - [ ] Dropdown arrow key navigation (language switchers) — accessibility
 - [ ] Bulk operations (multi-delete photos, multi-status change collections)
 - [ ] CDN integration for R2 downloads (direct R2 URLs instead of PHP proxy)
-- [ ] Per-photo client notes / editing instructions
 - [ ] Multiple ZIP size options (full/web resolution)
 
 ---

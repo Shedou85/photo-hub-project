@@ -16,7 +16,7 @@ function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const resetSuccess = searchParams.get("reset") === "success";
 
@@ -126,7 +126,7 @@ function LoginPage() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, locale: i18n.resolvedLanguage }),
       });
       setEmailNotVerified(false);
       setError(t('emailVerification.resendSuccess'));

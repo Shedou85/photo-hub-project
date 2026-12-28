@@ -27,7 +27,7 @@ if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 try {
     $pdo = getDbConnection();
 
-    $stmt = $pdo->prepare("SELECT id, emailVerified FROM `User` WHERE email = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, emailVerified, locale FROM `User` WHERE email = ? LIMIT 1");
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -47,7 +47,7 @@ try {
     $stmt->execute([$hashedToken, $tokenExpiresAt, $user['id']]);
 
     $verifyUrl = 'https://pixelforge.pro/verify-email?token=' . urlencode($rawToken);
-    sendVerificationEmail($email, $verifyUrl);
+    sendMailMessage('verification', [$data['locale'] ?? null, $user['locale']], $email, '', $verifyUrl);
 
     echo json_encode(['status' => 'OK']);
 

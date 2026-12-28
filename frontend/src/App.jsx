@@ -10,6 +10,7 @@ import PublicOrAppLayout from './layouts/PublicOrAppLayout';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import SessionExpiredModal from './components/SessionExpiredModal';
+import { useSaveLanguage } from './hooks/useSaveLanguage';
 import { initGA, trackPageView } from './lib/analytics';
 import { initMetaPixel } from './lib/metaPixel';
 
@@ -61,6 +62,8 @@ function ScrollToTop() {
 function App() {
   const { isAuthenticated, loading } = useAuth();
   const { i18n } = useTranslation();
+
+  useSaveLanguage();
 
   // Sync <html lang> with i18n language
   useEffect(() => {

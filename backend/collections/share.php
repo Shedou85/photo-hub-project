@@ -95,7 +95,7 @@ if ($requestMethod === 'PATCH') {
         try {
             $notifStmt = $pdo->prepare("
                 SELECT c.emailNotifications, c.name AS collectionName,
-                       u.email AS photographerEmail, u.name AS photographerName, u.plan
+                       u.email AS photographerEmail, u.name AS photographerName, u.locale, u.plan
                 FROM `Collection` c
                 JOIN `User` u ON c.userId = u.id
                 WHERE c.id = ? LIMIT 1
@@ -106,12 +106,13 @@ if ($requestMethod === 'PATCH') {
             if ($notifData && $notifData['emailNotifications'] && (UNLIMITED_ACCESS || $notifData['plan'] === 'PRO')
                 && !empty($notifData['photographerEmail'])) {
                 require_once __DIR__ . '/../helpers/mailer.php';
-                $collectionUrl = 'https://pixelforge.pro/collection/' . $collection['id'];
-                sendSelectionsSubmittedEmail(
+                sendMailMessage(
+                    'selectionsSubmitted',
+                    [$notifData['locale']],
                     $notifData['photographerEmail'],
                     $notifData['photographerName'] ?? '',
-                    $notifData['collectionName'],
-                    $collectionUrl
+                    'https://pixelforge.pro/collection/' . $collection['id'],
+                    $notifData['collectionName']
                 );
             }
         } catch (\Throwable $e) {

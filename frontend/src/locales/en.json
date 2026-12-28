@@ -286,6 +286,7 @@
     "descLabel": "Description (optional)",
     "clientNameLabel": "Client Name",
     "clientEmailLabel": "Client Email",
+    "clientLanguageLabel": "Language of emails to the client",
     "clientNamePlaceholder": "e.g. John Smith",
     "clientEmailPlaceholder": "e.g. john@example.com",
     "optional": "optional",

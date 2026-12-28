@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
+require_once __DIR__ . '/../helpers/locale.php';
 
 header('Content-Type: application/json');
 
@@ -76,6 +77,17 @@ try {
         $params[] = $brandingSettings !== null ? json_encode($brandingSettings) : null;
     }
 
+    if (array_key_exists('locale', $data)) {
+        $locale = readLocale($data['locale']);
+        if ($locale === null) {
+            http_response_code(400);
+            echo json_encode(["error" => "Unsupported language"]);
+            exit;
+        }
+        $setParts[] = "locale = ?";
+        $params[] = $locale;
+    }
+
     if (array_key_exists('newPassword', $data)) {
         $newPassword = $data['newPassword'];
 
@@ -128,7 +140,7 @@ try {
     $stmt = $pdo->prepare("
         SELECT id, name, email, bio, createdAt, plan, role, subscriptionStatus,
                trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified,
-               brandingLogoUrl, brandingColor, brandingSettings,
+               brandingLogoUrl, brandingColor, brandingSettings, locale,
                (password IS NOT NULL) AS hasPassword
         FROM `User`
         WHERE id = ?

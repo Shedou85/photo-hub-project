@@ -110,7 +110,7 @@ const BottomNavigation = () => {
     <nav
       role="navigation"
       aria-label={t('nav.mainNavigation')}
-      className="fixed bottom-0 left-0 right-0 header-glass border-t border-white/[0.06] z-50"
+      className="fixed bottom-0 left-0 right-0 header-glass border-t border-white/[0.06] z-40"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <div className="flex items-center justify-around">
