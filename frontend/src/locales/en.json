@@ -569,6 +569,24 @@
     "accountPhotoLimit": "Your account has reached the limit of {{limit}} photos. Delete collections you no longer need.",
     "clientEmailInvalid": "Enter a valid client email address."
   },
+  "linkExpiry": {
+    "title": "Link expiry",
+    "description": "After the chosen day the client can no longer open the link. No photos are deleted, and you can change the date at any time.",
+    "lastDay": "Last day",
+    "validUntil": "Link valid until {{date}}",
+    "expiredOn": "Link expired (valid until {{date}})",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "reminderOn": "If the client has not finished, we will remind them by email 3 days before.",
+    "reminderOff": "The client will not get a reminder: turn on “Notifications” and add the client email.",
+    "save": "Save date",
+    "remove": "No end date",
+    "saved": "Link expiry saved",
+    "removed": "The link has no end date",
+    "saveError": "Could not save the date. Please try again.",
+    "dateInvalid": "Choose today or a later date.",
+    "expiredClient": "This link has expired. Ask your photographer to extend it."
+  },
   "share": {
     "loading": "Loading gallery...",
     "notFound": "This gallery could not be found or may no longer be available.",

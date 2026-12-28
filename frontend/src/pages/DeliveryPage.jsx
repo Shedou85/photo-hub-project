@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { downloadPhoto, downloadAllAsZip } from '../utils/download';
 import { photoUrl } from '../utils/photoUrl';
 import OptimizedImage from '../components/primitives/OptimizedImage';
+import LinkValidUntil from '../components/LinkValidUntil';
 import { useImageLoadingSet } from '../hooks/useImageLoading';
 import { getAccentButtonStyle } from '../utils/brandingUtils';
 
@@ -91,6 +92,7 @@ function DeliveryPage() {
       if (!response.ok) {
         if (response.status === 404) setError('notFound');
         else if (response.status === 403) setError('notReady');
+        else if (response.status === 410) setError('expired');
         else setError('error');
         setLoading(false);
         return;
@@ -227,6 +229,7 @@ function DeliveryPage() {
     const errorMessages = {
       notFound: t('delivery.notFound'),
       notReady: t('delivery.notReady'),
+      expired: t('linkExpiry.expiredClient'),
       error: t('delivery.error'),
     };
 
@@ -369,6 +372,7 @@ function DeliveryPage() {
               <p className="text-xs text-white/30 mt-3">{t('delivery.downloadHint')}</p>
             </div>
           )}
+          <LinkValidUntil date={collection.expiresOn} className="text-sm text-white/70 mt-4 mb-0" />
         </div>
       </div>
 

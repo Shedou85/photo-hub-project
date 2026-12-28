@@ -3,6 +3,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/rate-limiter.php';
 require_once __DIR__ . '/../helpers/r2.php';
+require_once __DIR__ . '/../helpers/link-expiry.php';
 
 // This is a PUBLIC endpoint — no session/auth check required
 // Delivery token IS the credential
@@ -151,6 +152,7 @@ try {
             'clientName' => $collection['clientName'],
             'collectionStatus' => $collection['status'],
             'createdAt' => $collection['createdAt'],
+            'expiresOn' => linkExpiryDate($collection['expiresAt']),
             'photoCount' => count($photos),
             'photos' => $photos,
             'branding' => $branding

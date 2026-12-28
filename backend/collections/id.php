@@ -3,6 +3,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
 require_once __DIR__ . '/../helpers/locale.php';
 require_once __DIR__ . '/../helpers/account-limits.php';
+require_once __DIR__ . '/../helpers/link-expiry.php';
 require_once __DIR__ . '/../helpers/storage-cleanup.php';
 require_once __DIR__ . '/../helpers/watermark.php';
 
@@ -71,6 +72,7 @@ try {
         $collection['selectionLimit'] = $collection['selectionLimit'] !== null ? (int) $collection['selectionLimit'] : null;
         $collection['emailNotifications'] = (bool) $collection['emailNotifications'];
         $collection['isPortfolioOnly'] = (bool) $collection['isPortfolioOnly'];
+        $collection['expiresOn'] = linkExpiryDate($collection['expiresAt']);
 
         echo json_encode(["status" => "OK", "collection" => $collection]);
         exit;
@@ -92,7 +94,7 @@ try {
         // handlers (zip-download.php, photo-download.php) on first client download.
         // This prevents photographers from manually marking collections as downloaded.
         $validStatuses = ['DRAFT', 'SELECTING', 'REVIEWING', 'DELIVERED', 'ARCHIVED'];
-        $allowed = ['name', 'clientName', 'clientEmail', 'clientLocale', 'expiresAt', 'allowPromotionalUse', 'sourceFolder', 'lightroomPath'];
+        $allowed = ['name', 'clientName', 'clientEmail', 'clientLocale', 'allowPromotionalUse', 'sourceFolder', 'lightroomPath'];
 
         if (array_key_exists('clientEmail', $data)) {
             $data['clientEmail'] = readClientEmail($data['clientEmail']);
@@ -214,6 +216,11 @@ try {
                 $setParts[] = "`deleteAt` = NULL";
             }
 
+            // A new stage has a new link in a new email, so the old date no longer applies
+            if (in_array($data['status'], ['SELECTING', 'DELIVERED'], true)) {
+                $data['expiresOn'] = null;
+            }
+
             $setParts[] = "`status` = ?";
             $params[] = $data['status'];
         }
@@ -221,6 +228,18 @@ try {
         if (array_key_exists('password', $data)) {
             $setParts[] = "`password` = ?";
             $params[] = $data['password'] !== null ? password_hash($data['password'], PASSWORD_DEFAULT) : null;
+        }
+
+        if (array_key_exists('expiresOn', $data)) {
+            $expiresAt = linkExpiryFromDate($data['expiresOn']);
+            if ($data['expiresOn'] !== null && $expiresAt === null) {
+                http_response_code(400);
+                echo json_encode(["error" => "EXPIRY_DATE_INVALID"]);
+                exit;
+            }
+            $setParts[] = "`expiresAt` = ?";
+            $params[] = $expiresAt;
+            $setParts[] = "`expiryReminderSentAt` = NULL";
         }
 
         if (array_key_exists('selectionLimit', $data)) {
@@ -282,6 +301,7 @@ try {
         $collection['selectionLimit'] = $collection['selectionLimit'] !== null ? (int) $collection['selectionLimit'] : null;
         $collection['emailNotifications'] = (bool) $collection['emailNotifications'];
         $collection['isPortfolioOnly'] = (bool) $collection['isPortfolioOnly'];
+        $collection['expiresOn'] = linkExpiryDate($collection['expiresAt']);
 
         echo json_encode(["status" => "OK", "collection" => $collection]);
 

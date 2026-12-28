@@ -3,6 +3,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/share-auth.php';
 require_once __DIR__ . '/../helpers/r2.php';
+require_once __DIR__ . '/../helpers/link-expiry.php';
 
 // This is a PUBLIC endpoint — no session/auth check required
 // Authentication is handled via password (first request) or session token (subsequent requests)
@@ -191,6 +192,7 @@ if ($requestMethod === 'PATCH') {
         // Remove sensitive fields before sending to client
         $collectionUserId = $collection['userId'];
         unset($collection['password']);
+        $collection['expiresOn'] = linkExpiryDate($collection['expiresAt']);
         unset($collection['expiresAt']);
         unset($collection['userId']);
         $collection['selectionLimit'] = $collection['selectionLimit'] !== null ? (int) $collection['selectionLimit'] : null;

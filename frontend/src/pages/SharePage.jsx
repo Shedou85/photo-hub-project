@@ -10,6 +10,7 @@ import ShareLightbox from "../components/collection/ShareLightbox";
 import { useImageLoadingSet } from "../hooks/useImageLoading";
 import { getAccentButtonStyle } from "../utils/brandingUtils";
 import SEO from "../components/SEO";
+import LinkValidUntil from "../components/LinkValidUntil";
 import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
 
@@ -334,6 +335,8 @@ function SharePage() {
           }
           if (response.status === 404) {
             setError("notFound");
+          } else if (response.status === 410) {
+            setError("expired");
           } else {
             setError("error");
           }
@@ -476,7 +479,7 @@ function SharePage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
             </svg>
           </div>
-          <p className="text-white/40 text-base m-0">{t("share.notFound")}</p>
+          <p className="text-white/40 text-base m-0">{t(error === "expired" ? "linkExpiry.expiredClient" : "share.notFound")}</p>
         </div>
       </div>
     );
@@ -588,7 +591,7 @@ function SharePage() {
               branding?.settings?.fontFamily === 'serif-display' ? 'italic' : ''
             }`}>
               {collection.name.split(' ')[0]}
-            </span>
+            </span>{' '}
             <span className="text-white block sm:inline mt-2 sm:mt-0">
               {collection.name.split(' ').slice(1).join(' ')}
             </span>
@@ -600,6 +603,8 @@ function SharePage() {
               {t('share.heroSubtitle')}
             </p>
           )}
+
+          {canSelect && <LinkValidUntil date={collection.expiresOn} className="text-sm text-white/80 -mt-8 mb-10" />}
 
           {/* Photo count and Selection progress */}
           <div className="flex flex-col items-center gap-6 animate-fade-in-up" style={{ animationDelay: '0.35s', opacity: 0 }}>
@@ -667,7 +672,7 @@ function SharePage() {
         </div>
 
         {/* Scroll indicator mouse icon */}
-        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-10 animate-bounce opacity-30">
+        <div className="hidden sm:block absolute bottom-6 left-1/2 -translate-x-1/2 z-10 animate-bounce opacity-30">
           <div className="w-5 h-8 border-2 border-white rounded-full flex justify-center pt-2">
             <div className="w-1 h-1 bg-white rounded-full" />
           </div>

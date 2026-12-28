@@ -61,13 +61,13 @@ class ZipStream {
 
 // Accepts "id|email" instead of a signed Google token
 const CONFIG_STUB = `<?php
-class Google_Client {
+if (!class_exists('Google_Client')) { class Google_Client {
     function __construct($options) {}
     function verifyIdToken($token) {
         [$id, $email] = explode('|', $token);
         return ['sub' => $id, 'email' => $email, 'email_verified' => true];
     }
-}
+} }
 return ['google_client_id' => 'test', 'smtp' => array_fill_keys(['host', 'username', 'password', 'port', 'from', 'fromName'], 'x')];`;
 
 // Writes the emails to a file instead of sending them

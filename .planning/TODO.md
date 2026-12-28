@@ -83,7 +83,7 @@ Current: 13 Vitest tests. Target: 70%+.
 - [ ] Auto-archive or delete expired collections (decide policy)
 - [ ] Auto-cleanup R2 storage for expired collections
 - [ ] Email reminder to photographer X days before expiration
-- [ ] Email reminder to client X days before expiration (if email available)
+- [x] Email reminder to client 3 days before expiration (cron/expiry-reminders.php)
 
 ## ~~P2 — Selection Quota Enforcement~~ DONE
 

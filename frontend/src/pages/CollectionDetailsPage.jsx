@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { PHOTO_GRID_CLASSES } from '../constants/styles';
 import Button from '../components/primitives/Button';
 import ClientLanguageSelect from '../components/ClientLanguageSelect';
+import { LinkExpiryButton, LinkExpiryForm } from '../components/collection/LinkExpiry';
 import Badge from '../components/primitives/Badge';
 import Accordion from '../components/Accordion';
 import SEO from '../components/SEO';
@@ -93,6 +94,7 @@ function CollectionDetailsPage() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [selectionLimitInput, setSelectionLimitInput] = useState('');
   const [showLimitInput, setShowLimitInput] = useState(false);
+  const [showExpiryForm, setShowExpiryForm] = useState(false);
   const [savingLimit, setSavingLimit] = useState(false);
   const [savingNotifications, setSavingNotifications] = useState(false);
 
@@ -193,6 +195,7 @@ function CollectionDetailsPage() {
       setPasswordInput('');
       setShowLimitInput(false);
       setSelectionLimitInput('');
+      setShowExpiryForm(false);
     }
   };
 
@@ -342,6 +345,7 @@ function CollectionDetailsPage() {
 
   // Uploaded finished, only for the public profile: no client and no delivery
   const isPortfolioOnly = collection.isPortfolioOnly;
+  const hasClientLink = !isPortfolioOnly && ['SELECTING', 'DELIVERED', 'DOWNLOADED'].includes(collection.status);
   const canAddFinals = isPortfolioOnly && collection.status !== 'ARCHIVED';
 
   const handleDeleteEditedPhoto = (photo) => {
@@ -725,7 +729,7 @@ function CollectionDetailsPage() {
                 </span>
               ) : (
                 <button
-                  onClick={() => { setShowPasswordInput(true); setShowEditForm(false); setShowLimitInput(false); setSelectionLimitInput(''); }}
+                  onClick={() => { setShowPasswordInput(true); setShowExpiryForm(false); setShowEditForm(false); setShowLimitInput(false); setSelectionLimitInput(''); }}
                   className="flex items-center gap-1.5 text-xs text-white/50 hover:text-indigo-400 transition-colors bg-transparent border-none cursor-pointer"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -734,6 +738,19 @@ function CollectionDetailsPage() {
                   {t('collection.passwordProtection')}
                 </button>
               )
+            )}
+            {hasClientLink && (
+              <LinkExpiryButton
+                date={collection.expiresOn}
+                onClick={() => {
+                  setShowExpiryForm((open) => !open);
+                  setShowEditForm(false);
+                  setShowPasswordInput(false);
+                  setPasswordInput('');
+                  setShowLimitInput(false);
+                  setSelectionLimitInput('');
+                }}
+              />
             )}
             {/* Selection Limit (SELECTING only) */}
             {collection.status === 'SELECTING' && (
@@ -756,7 +773,7 @@ function CollectionDetailsPage() {
                 </span>
               ) : (
                 <button
-                  onClick={() => { setShowLimitInput(true); setShowEditForm(false); setShowPasswordInput(false); setPasswordInput(''); }}
+                  onClick={() => { setShowLimitInput(true); setShowExpiryForm(false); setShowEditForm(false); setShowPasswordInput(false); setPasswordInput(''); }}
                   className="flex items-center gap-1.5 text-xs text-white/50 hover:text-indigo-400 transition-colors bg-transparent border-none cursor-pointer"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -918,6 +935,14 @@ function CollectionDetailsPage() {
             </Button>
           </div>
         </div>
+      )}
+
+      {showExpiryForm && hasClientLink && (
+        <LinkExpiryForm
+          collection={collection}
+          onSaved={(updated) => { setCollection(updated); setShowExpiryForm(false); }}
+          onClose={() => setShowExpiryForm(false)}
+        />
       )}
 
       {/* ── Selection Limit Input Card ── */}

@@ -125,7 +125,7 @@ test('free mode never schedules a deletion, and the ZIP lists missing photos', a
 });
 
 test('maintenance scripts do not run from the web', async () => {
-  for (const script of ['auto-archive', 'cleanup-archived', 'cleanup-originals', 'daily-digest'].map((n) => `cron/${n}`)
+  for (const script of ['auto-archive', 'cleanup-archived', 'cleanup-originals', 'daily-digest', 'expiry-reminders'].map((n) => `cron/${n}`)
     .concat(['generate-lqip', 'generate-thumbnails', 'migrate-to-r2', 'randomize-storage-keys'].map((n) => `migrations/${n}`))) {
     assert.deepEqual(await app.runFile(`${script}.php`), { status: 404, text: '' }, script);
   }
@@ -245,4 +245,67 @@ test('every email exists in every language', async () => {
       foreach (SUPPORTED_LOCALES as $locale)
         if (array_diff_key($texts['en'], array_filter($texts[$locale] ?? []))) echo "$type/$locale ";`);
   assert.equal(missing, '');
+});
+
+const dayFromNow = (days) => new Date(Date.now() + days * 86400_000).toLocaleDateString('sv', { timeZone: 'Europe/Vilnius' });
+
+test('the last day of a link is a date from today on and ends with the stage', async () => {
+  await addUser('expiry');
+  await addCollection('exp', 'expiry', 'SELECTING');
+  const call = await signIn('expiry');
+  for (const expiresOn of ['2099-02-30', dayFromNow(-1), 'x', '', 5]) {
+    assert.equal((await call('PATCH', '/collections/exp', { expiresOn })).json.error, 'EXPIRY_DATE_INVALID', String(expiresOn));
+  }
+  assert.equal((await call('PATCH', '/collections/exp', { expiresOn: '2099-07-10' })).json.collection.expiresOn, '2099-07-10');
+  assert.equal((await call('PATCH', '/collections/exp', { expiresOn: dayFromNow(0) })).status, 200);
+  const page = await app.browser()('GET', '/share/shareexp');
+  assert.equal(page.json.collection.expiresOn, dayFromNow(0));
+
+  await call('PATCH', '/collections/exp', { status: 'REVIEWING' });
+  const delivered = await call('PATCH', '/collections/exp', { status: 'DELIVERED' });
+  assert.equal(delivered.json.collection.expiresOn, null);
+  await call('PATCH', '/collections/exp', { expiresOn: dayFromNow(9) });
+  const view = await app.browser()('GET', `/deliver/${delivered.json.collection.deliveryToken}`);
+  assert.equal(view.json.collection.expiresOn, dayFromNow(9));
+  assert.equal((await call('PATCH', '/collections/exp', { expiresOn: null })).json.collection.expiresOn, null);
+});
+
+test('clients who have not finished are reminded once, three days before', async () => {
+  await addUser('remind');
+  const call = await signIn('remind');
+  const add = async (id, status, days, extra = {}) => {
+    await addCollection(id, 'remind', status, {
+      clientEmail: `${id}@example.test`, clientLocale: 'en', deliveryToken: `tok${id}`, emailNotifications: 1, isPortfolioOnly: 0, ...extra,
+    });
+    if (days !== null) assert.equal((await call('PATCH', `/collections/${id}`, { expiresOn: dayFromNow(days) })).status, 200);
+  };
+  await add('r1', 'SELECTING', 3);
+  await add('r2', 'DELIVERED', 0);
+  await add('r3', 'SELECTING', 4);
+  await add('r4', 'DOWNLOADED', 1);
+  await add('r5', 'REVIEWING', 1);
+  await add('r6', 'SELECTING', 1, { emailNotifications: 0 });
+  await add('r7', 'SELECTING', 1, { clientEmail: null });
+  await add('r8', 'SELECTING', null);
+  await add('r9', 'SELECTING', null, { expiresAt: '2026-01-02 00:00:00' });
+  const run = async () => {
+    app.takeMails();
+    const result = await app.runCode("<?php require '/app/db.php'; require '/app/helpers/link-expiry.php'; echo json_encode(sendExpiryReminders(getDbConnection()));");
+    return [JSON.parse(result), app.takeMails()];
+  };
+
+  const [result, mails] = await run();
+  assert.deepEqual(result, { sent: 2, failed: 0 });
+  assert.deepEqual(mails.map((mail) => [mail.to, mail.subject]), [
+    ['r2@example.test', 'Remember to download your photos: r2'],
+    ['r1@example.test', 'Remember to select your photos: r1'],
+  ]);
+  const written = new Date(`${dayFromNow(3)}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+  assert.ok(mails[1].text.includes(`${written}.`) && mails[1].text.includes('/share/sharer1'));
+  assert.ok(mails[0].text.includes('/deliver/tokr2'));
+  assert.equal((await run())[0].sent, 0);
+
+  // A new date means a new reminder
+  await call('PATCH', '/collections/r1', { expiresOn: dayFromNow(2) });
+  assert.equal((await run())[0].sent, 1);
 });

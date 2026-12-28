@@ -1,7 +1,8 @@
 <?php
 // backend/helpers/mail-texts.php
 //
-// Texts of the automated emails. {collection} is the collection name, {name} the recipient.
+// Texts of the automated emails. {collection} is the collection name, {name} the recipient,
+// {date} the last day of the link.
 // The Lithuanian greeting has no name, because a name would need the vocative case.
 
 const MAIL_COMMON_TEXTS = [
@@ -133,6 +134,46 @@ const MAIL_TEXTS = [
             'subject' => 'Ваши фотографии готовы: {collection}',
             'title'   => 'Ваши фотографии готовы',
             'body'    => 'Фотографии из «{collection}» готовы. Нажмите кнопку ниже, чтобы посмотреть и скачать их.',
+            'button'  => 'Скачать фотографии',
+        ],
+    ],
+    'selectionExpiring' => [
+        'lt' => [
+            'subject' => 'Nepamirškite išsirinkti nuotraukų: {collection}',
+            'title'   => 'Nepamirškite išsirinkti nuotraukų',
+            'body'    => 'Galerija „{collection}“ dar laukia jūsų pasirinkimų. Paskutinė diena, kai nuoroda veiks: {date}. Išsirinkite nuotraukas ir pateikite savo pasirinkimą iki tol.',
+            'button'  => 'Atidaryti galeriją',
+        ],
+        'en' => [
+            'subject' => 'Remember to select your photos: {collection}',
+            'title'   => 'Remember to select your photos',
+            'body'    => 'Your gallery “{collection}” is still waiting for your selection. The last day the link works: {date}. Please select your photos and submit them by then.',
+            'button'  => 'View Gallery',
+        ],
+        'ru' => [
+            'subject' => 'Не забудьте выбрать фотографии: {collection}',
+            'title'   => 'Не забудьте выбрать фотографии',
+            'body'    => 'Галерея «{collection}» всё ещё ждёт вашего выбора. Последний день, когда ссылка работает: {date}. Выберите фотографии и отправьте свой выбор до этого срока.',
+            'button'  => 'Открыть галерею',
+        ],
+    ],
+    'deliveryExpiring' => [
+        'lt' => [
+            'subject' => 'Nepamirškite atsisiųsti nuotraukų: {collection}',
+            'title'   => 'Nepamirškite atsisiųsti nuotraukų',
+            'body'    => 'Jūsų nuotraukos iš „{collection}“ dar neatsisiųstos. Paskutinė diena, kai nuoroda veiks: {date}. Atsisiųskite nuotraukas ir išsaugokite jas savo kompiuteryje ar telefone.',
+            'button'  => 'Atsisiųsti nuotraukas',
+        ],
+        'en' => [
+            'subject' => 'Remember to download your photos: {collection}',
+            'title'   => 'Remember to download your photos',
+            'body'    => 'Your photos from “{collection}” have not been downloaded yet. The last day the link works: {date}. Please download your photos and save them on your computer or phone.',
+            'button'  => 'Download Photos',
+        ],
+        'ru' => [
+            'subject' => 'Не забудьте скачать фотографии: {collection}',
+            'title'   => 'Не забудьте скачать фотографии',
+            'body'    => 'Ваши фотографии из «{collection}» ещё не скачаны. Последний день, когда ссылка работает: {date}. Скачайте фотографии и сохраните их на компьютере или телефоне.',
             'button'  => 'Скачать фотографии',
         ],
     ],

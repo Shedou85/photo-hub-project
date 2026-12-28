@@ -44,20 +44,24 @@ function createMailer(): PHPMailer {
  * Send one of the MAIL_TEXTS messages, as HTML and as plain text.
  * Languages are tried in the given order; English is used when none is known.
  */
-function sendMailMessage(string $type, array $locales, string $toEmail, string $toName, string $url, string $collectionName = ''): bool {
+function sendMailMessage(string $type, array $locales, string $toEmail, string $toName, string $url, string $collectionName = '', string $date = ''): bool {
     $locale = array_values(array_filter(array_map('readLocale', $locales)))[0] ?? 'en';
     $common = MAIL_COMMON_TEXTS[$locale];
     $text   = MAIL_TEXTS[$type][$locale];
     $toName = trim($toName);
     $year   = date('Y');
 
-    $fill  = fn(string $value) => strtr($value, ['{collection}' => $collectionName, '{name}' => $toName]);
+    $date   = $date !== '' ? date(['lt' => 'Y-m-d', 'en' => 'F j, Y', 'ru' => 'd.m.Y'][$locale], strtotime($date)) : '';
+
+    $fill  = fn(string $value) => strtr($value, ['{collection}' => $collectionName, '{name}' => $toName, '{date}' => $date]);
     $plain = fn(string $value) => htmlspecialchars($fill($value), ENT_QUOTES, 'UTF-8');
 
     $greeting = $toName !== '' ? $common['greetingNamed'] : $common['greeting'];
     $safeUrl  = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+    $strong   = fn(string $value) => '<strong style="color: #ffffff;">' . $plain($value) . '</strong>';
     $bodyHtml = strtr(htmlspecialchars($text['body'], ENT_QUOTES, 'UTF-8'), [
-        '{collection}' => '<strong style="color: #ffffff;">' . $plain('{collection}') . '</strong>',
+        '{collection}' => $strong('{collection}'),
+        '{date}'       => $strong('{date}'),
     ]);
     $noteHtml = isset($text['note'])
         ? '<p style="color: #8c8c8c; font-size: 13px; line-height: 1.5; margin: 0;">' . $plain($text['note']) . '</p>'

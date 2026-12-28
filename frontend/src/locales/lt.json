@@ -578,6 +578,26 @@
     "accountPhotoLimit": "Jūsų paskyroje pasiekta {{limit}} nuotraukų riba. Ištrinkite nebereikalingas kolekcijas.",
     "clientEmailInvalid": "Įveskite teisingą kliento el. pašto adresą."
   },
+  "linkExpiry": {
+    "title": "Nuorodos galiojimas",
+    "description": "Po pasirinktos dienos klientas nuorodos nebeatidarys. Nuotraukos nebus ištrintos, o datą galėsite bet kada pakeisti.",
+    "lastDay": "Paskutinė diena",
+    "validUntil": "Nuoroda galioja iki {{date}}",
+    "expiredOn": "Nuoroda nebegalioja (galiojo iki {{date}})",
+    "days_one": "{{count}} diena",
+    "days_few": "{{count}} dienos",
+    "days_many": "{{count}} dienos",
+    "days_other": "{{count}} dienų",
+    "reminderOn": "Jei klientas nebus baigęs, likus 3 dienoms priminsime jam el. paštu.",
+    "reminderOff": "Priminimas klientui nebus siunčiamas: įjunkite „Pranešimai“ ir nurodykite kliento el. paštą.",
+    "save": "Išsaugoti datą",
+    "remove": "Galioja neribotai",
+    "saved": "Nuorodos galiojimas išsaugotas",
+    "removed": "Nuoroda galioja neribotai",
+    "saveError": "Nepavyko išsaugoti datos. Bandykite dar kartą.",
+    "dateInvalid": "Pasirinkite šiandienos arba vėlesnę datą.",
+    "expiredClient": "Šios nuorodos galiojimas baigėsi. Paprašykite fotografo jį pratęsti."
+  },
   "share": {
     "loading": "Kraunama galerija...",
     "notFound": "Ši galerija nerasta arba gali būti nebepasiekiama.",
