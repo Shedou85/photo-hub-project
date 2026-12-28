@@ -70,6 +70,7 @@ try {
             SELECT c.id, c.name, c.status, c.clientName, c.clientEmail, c.shareId,
                    c.coverPhotoId, c.autoArchiveAt, c.archivedAt, c.deleteAt,
                    c.createdAt, c.updatedAt, c.isPortfolioOnly,
+                   c.clientLocale, c.selectionLimit, c.emailNotifications,
                    CASE
                      WHEN c.status IN ('DELIVERED','DOWNLOADED','ARCHIVED') AND ep_cover.coverPath IS NOT NULL
                        THEN ep_cover.coverPath
@@ -150,6 +151,19 @@ try {
             exit;
         }
 
+        // Settings of another collection. Its client, password, dates, folders and photos stay behind.
+        $settings = ['selectionLimit' => null, 'emailNotifications' => 0];
+        if (isset($data['copySettingsFrom']) && !$isPortfolioOnly) {
+            $stmt = $pdo->prepare("SELECT selectionLimit, emailNotifications FROM `Collection` WHERE id = ? AND userId = ? LIMIT 1");
+            $stmt->execute([$data['copySettingsFrom'], $userId]);
+            $settings = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$settings) {
+                http_response_code(404);
+                echo json_encode(["error" => "Collection not found."]);
+                exit;
+            }
+        }
+
         // Plan-based collection limits
         $planStmt = $pdo->prepare("SELECT plan, subscriptionStatus, collectionsCreatedCount, trialEndsAt, createdAt FROM `User` WHERE id = ? LIMIT 1");
         $planStmt->execute([$userId]);
@@ -216,6 +230,11 @@ try {
                 }
             }
             // PRO plan: no limits
+
+            // Only PRO users can have notifications on
+            if ($userPlan !== 'PRO') {
+                $settings['emailNotifications'] = 0;
+            }
         }
 
         // Generate CUID for the new collection
@@ -224,14 +243,15 @@ try {
         $currentDateTime = date('Y-m-d H:i:s.v');
 
         $stmt = $pdo->prepare("
-            INSERT INTO `Collection` (id, name, clientName, clientEmail, clientLocale, userId, createdAt, updatedAt, shareId, status, isPortfolioOnly, portfolioTitle)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO `Collection` (id, name, clientName, clientEmail, clientLocale, userId, createdAt, updatedAt, shareId, status, isPortfolioOnly, portfolioTitle, selectionLimit, emailNotifications)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
             $collectionId, $name, $clientName, $clientEmail, $clientLocale, $userId, $currentDateTime, $currentDateTime, $shareId,
             $status, $isPortfolioOnly ? 1 : 0,
             // The name is a suggested public title here, because it was not given for a client
             $isPortfolioOnly ? mb_substr($name, 0, 120) : null,
+            $settings['selectionLimit'], $settings['emailNotifications'],
         ]);
 
         $pdo->prepare("UPDATE `User` SET collectionsCreatedCount = collectionsCreatedCount + 1 WHERE id = ?")->execute([$userId]);

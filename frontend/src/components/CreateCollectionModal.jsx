@@ -1,20 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from './primitives/Button';
 import ClientLanguageSelect from './ClientLanguageSelect';
 
+// The database answers with 0 and 1, as numbers or as text
+const isOn = (value) => Boolean(Number(value));
+
 /**
  * New collection: either for a client to choose photos from, or a finished one
  * that goes straight to the public profile.
+ *
+ * @param {object} [props.copyFrom] - collection whose settings the new one gets
  */
-function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialReady = false }) {
+function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialReady = false, copyFrom = null }) {
   const { t, i18n } = useTranslation();
-  const [isReady, setIsReady] = useState(initialReady);
-  const [name, setName] = useState('');
+  const [isReady, setIsReady] = useState(copyFrom ? isOn(copyFrom.isPortfolioOnly) : initialReady);
+  const [name, setName] = useState(copyFrom ? t('collections.copyName', { name: copyFrom.name }) : '');
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
-  const [clientLocale, setClientLocale] = useState(i18n.resolvedLanguage);
+  const [clientLocale, setClientLocale] = useState(copyFrom?.clientLocale || i18n.resolvedLanguage);
   const [submitting, setSubmitting] = useState(false);
+  const nameRef = useRef(null);
+
+  // Typing replaces the suggested name of a copy
+  useEffect(() => nameRef.current.select(), []);
 
   useEffect(() => {
     const handler = (e) => { if (e.key === 'Escape' && !submitting) onClose(); };
@@ -37,6 +46,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
         clientEmail: (!isReady && clientEmail.trim()) || null,
         clientLocale: isReady ? null : clientLocale,
         isPortfolioOnly: isReady,
+        ...(copyFrom && { copySettingsFrom: copyFrom.id }),
       });
     } catch {
       // Error is handled by the caller via toast
@@ -57,7 +67,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
         {/* Header */}
         <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between">
           <h2 id="create-collection-modal-title" className="text-lg font-bold text-white m-0">
-            {t('collections.createTitle')}
+            {t(copyFrom ? 'collections.copyTitle' : 'collections.createTitle')}
           </h2>
           <button
             onClick={onClose}
@@ -74,6 +84,13 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
         {/* Content */}
         <form onSubmit={handleSubmit}>
           <div className="px-6 py-5 space-y-4">
+            {copyFrom && (
+              <p className="m-0 text-sm text-white/70">
+                {t('collections.copyHint')}
+                {!isReady && copyFrom.selectionLimit && <><br />{t('collections.copyLimit', { limit: copyFrom.selectionLimit })}</>}
+                {!isReady && isOn(copyFrom.emailNotifications) && <><br />{t('collections.copyNotifications')}</>}
+              </p>
+            )}
             <fieldset className="border-0 p-0 m-0 space-y-2">
               <legend className="p-0 mb-1.5 text-sm font-semibold text-white/60">{t('collections.typeLabel')}</legend>
               {[false, true].map((ready) => (
@@ -100,6 +117,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
                 {t('collections.nameLabel')}
               </label>
               <input
+                ref={nameRef}
                 id="modal-collection-name"
                 type="text"
                 value={name}

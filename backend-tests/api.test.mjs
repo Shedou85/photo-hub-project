@@ -414,3 +414,32 @@ test('browser errors reach the log as one line without secret addresses', async 
   for (let i = 0; i < 12; i++) await call('POST', '/client-errors', { message: 'again' });
   assert.equal((await read()).trim().split('\n').length, 9);
 });
+
+test('a copied collection gets the settings but nothing about the client', async () => {
+  await addUser('copier');
+  await addUser('stranger');
+  await addCollection('orig', 'copier', 'DELIVERED', {
+    clientName: 'Ann', clientEmail: 'ann@example.test', password: 'secret', selectionLimit: 30, emailNotifications: 1,
+    expiresAt: '2027-01-01', sourceFolder: 'C:/ann', deliveryToken: 'tokorig',
+  });
+  const call = await signIn('copier');
+  const [listed] = (await call('GET', '/collections')).json.collections;
+  assert.deepEqual([listed.id, Number(listed.selectionLimit), Number(listed.emailNotifications)], ['orig', 30, 1]);
+
+  const copy = async (body) => {
+    const { json } = await call('POST', '/collections', { name: 'Copy', copySettingsFrom: 'orig', ...body });
+    const [row] = await app.sql(`SELECT * FROM Collection WHERE id = '${json.collection.id}'`);
+    return row;
+  };
+  const row = await copy({ clientLocale: 'ru' });
+  assert.deepEqual([row.status, Number(row.selectionLimit), Number(row.emailNotifications), row.clientLocale], ['DRAFT', 30, 1, 'ru']);
+  for (const field of ['clientName', 'clientEmail', 'password', 'expiresAt', 'sourceFolder', 'deliveryToken', 'coverPhotoId']) {
+    assert.equal(row[field], null, field);
+  }
+  const ready = await copy({ isPortfolioOnly: true });
+  assert.deepEqual([ready.selectionLimit, Number(ready.emailNotifications)], [null, 0]);
+
+  const other = await signIn('stranger');
+  assert.equal((await other('POST', '/collections', { name: 'Copy', copySettingsFrom: 'orig' })).status, 404);
+  assert.equal((await other('GET', '/collections')).json.collections.length, 0);
+});

@@ -347,7 +347,13 @@
     "typeClient": "Klientui atsirinkti",
     "typeClientDesc": "Įkeliate nuotraukas, klientas pasirenka, jūs pristatote galutines.",
     "typeReady": "Jau paruošta, viešam profiliui",
-    "typeReadyDesc": "Įkeliate galutines nuotraukas ir paviešinate. Klientui nieko siųsti nereikia."
+    "typeReadyDesc": "Įkeliate galutines nuotraukas ir paviešinate. Klientui nieko siųsti nereikia.",
+    "duplicate": "Dubliuoti",
+    "copyTitle": "Dubliuoti kolekciją",
+    "copyName": "{{name}} (kopija)",
+    "copyHint": "Nauja kolekcija bus su tais pačiais nustatymais. Nuotraukos, klientas, slaptažodis ir nuorodos data nekopijuojami.",
+    "copyLimit": "Pasirinkimų limitas: {{limit}}",
+    "copyNotifications": "Pranešimai el. paštu: įjungti"
   },
   "collection": {
     "loading": "Kraunama kolekcija...",

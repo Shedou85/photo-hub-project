@@ -31,6 +31,7 @@ function CollectionsListPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(createReady);
+  const [copySource, setCopySource] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [archiveFilter, setArchiveFilter] = useState('active');
   const [search, setSearch] = useState('');
@@ -448,7 +449,17 @@ function CollectionsListPage() {
                 isPortfolioOnly={Boolean(Number(collection.isPortfolioOnly))}
                 deleteAt={collection.deleteAt}
                 coverImageUrl={collection.coverPhotoPath ? photoUrl(collection.coverPhotoPath) : null}
-                actions={
+                actions={<>
+                  <button
+                    onClick={() => setCopySource(collection)}
+                    disabled={atLimit}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg text-white/50 hover:text-white hover:bg-white/[0.08] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    {t('collections.duplicate')}
+                  </button>
                   <button
                     onClick={() => handleDeleteCollection(collection.id, collection.name)}
                     disabled={deletingId === collection.id}
@@ -459,7 +470,7 @@ function CollectionsListPage() {
                     </svg>
                     {t('collections.deleteCollection')}
                   </button>
-                }
+                </>}
               />
               </div>
             ))}
@@ -471,9 +482,10 @@ function CollectionsListPage() {
       )}
 
       {/* ── Create Collection Modal ── */}
-      {showCreateModal && (
+      {(showCreateModal || copySource) && (
         <CreateCollectionModal
-          onClose={() => setShowCreateModal(false)}
+          copyFrom={copySource}
+          onClose={() => { setShowCreateModal(false); setCopySource(null); }}
           onSubmit={handleCreateCollection}
           disabled={atLimit}
           initialReady={createReady}
