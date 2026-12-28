@@ -1038,20 +1038,30 @@
       "TOO_MANY_SESSIONS": "You can add up to 12 sessions.",
       "PORTRAIT_INVALID": "This photo cannot be used. Choose a JPEG, PNG or WEBP up to 10 MB.",
       "COLOR_INVALID": "The color must look like #6366f1.",
-      "COVER_INVALID": "This photo is no longer available. Choose another."
+      "COVER_INVALID": "This photo is no longer available. Choose another.",
+      "COVER_FILE_INVALID": "This photo cannot be used. Choose a JPEG, PNG or WEBP up to 20 MB."
     },
     "uploadReady": "Upload a finished collection",
     "photoLink": "View photo",
     "pageSections": "Page sections",
     "noContacts": "Clients cannot contact you. Add at least a phone number or an email.",
     "cover": "Cover photo",
-    "coverHint": "The large photo at the top of the page. Choose one with the subject in the middle: the sides are cropped on phones.",
+    "coverHint": "The large photo at the top of the page. Its sides are cropped on phones.",
     "coverAuto": "The first photo of the newest collection is shown.",
     "coverChosen": "The photo you chose is shown.",
     "coverHidden": "The collection of the chosen photo is off, so the first photo of the newest collection is shown.",
-    "coverEmpty": "First turn on at least one collection under “Works”.",
-    "coverChoose": "Choose a photo",
+    "coverEmpty": "Upload your own photo or turn on at least one collection under “Works”.",
+    "coverChoose": "Choose from a collection",
     "coverReset": "Choose automatically",
-    "coverCollection": "Collection"
+    "coverCollection": "Collection",
+    "coverUpload": "Upload your own photo",
+    "coverSaved": "Cover photo uploaded",
+    "coverUploaded": "Your uploaded photo is shown. It does not depend on collections.",
+    "coverDesktop": "On a computer",
+    "coverPhone": "On a phone",
+    "focus": "Most important spot",
+    "focusHint": "Click it in the photo, for example a face. It stays visible on every screen.",
+    "focusX": "Left – right",
+    "focusY": "Top – bottom"
   }
 }

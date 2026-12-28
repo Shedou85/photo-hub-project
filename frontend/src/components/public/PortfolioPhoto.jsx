@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import clsx from 'clsx';
+import { focusPosition } from '../../utils/coverFocus';
 import { portfolioSrcSet } from '../../utils/photoUrl';
 
 /**
  * A portfolio photo that fills its (positioned) parent. The blurred placeholder
  * stays underneath until the photo has loaded.
  */
-function PortfolioPhoto({ username, collectionId, photo, sizes, alt = '', priority = false, className }) {
+function PortfolioPhoto({ username, collectionId, photo, sizes, alt = '', priority = false, focus, className }) {
   const [loaded, setLoaded] = useState(false);
 
   return (
@@ -27,9 +28,10 @@ function PortfolioPhoto({ username, collectionId, photo, sizes, alt = '', priori
         fetchPriority={priority ? 'high' : undefined}
         draggable={false}
         onLoad={() => setLoaded(true)}
+        style={focusPosition(focus)}
         onContextMenu={(e) => e.preventDefault()}
         className={clsx(
-          'absolute inset-0 w-full h-full object-cover object-[50%_30%] motion-safe:transition duration-500',
+          'absolute inset-0 w-full h-full object-cover motion-safe:transition duration-500',
           loaded ? 'opacity-100' : 'opacity-0',
           className
         )}

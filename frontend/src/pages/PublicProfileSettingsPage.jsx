@@ -85,7 +85,14 @@ function PublicProfileSettingsPage() {
   }, [isDirty, t]);
 
   const setPart = useCallback((part, value) => setForm((current) => ({ ...current, [part]: value })), []);
-  const setField = (field) => (value) => setPart('profile', { ...form.profile, [field]: value });
+  const setField = (field) => (value) =>
+    setForm((current) => ({ ...current, profile: { ...current.profile, [field]: value } }));
+
+  // An uploaded cover is already on the server
+  const handleCoverUploaded = (cover) => {
+    setField('cover')(cover);
+    setSaved((current) => ({ ...current, profile: { ...current.profile, cover } }));
+  };
 
   // Each part that was saved is marked as saved, also when a later one fails
   const saveAll = async () => {
@@ -93,7 +100,15 @@ function PublicProfileSettingsPage() {
 
     if (!isSame(form.profile, saved.profile)) {
       const { cover, ...fields } = form.profile;
-      const { data, error } = await api.patch('/profile/public', { ...fields, coverPhotoId: cover?.id ?? null });
+      const { data, error } = await api.patch('/profile/public', {
+        ...fields,
+        // Sent only when changed, so that another open tab cannot undo a newer cover
+        ...(!isSame(cover, saved.profile.cover) && {
+          coverPhotoId: cover?.id ?? null,
+          coverUpload: cover !== null && cover.id === null,
+          coverFocus: cover?.focus ?? null,
+        }),
+      });
       if (error || !data?.profile) return error || 'saveFailed';
       const profile = toProfileForm(data.profile);
       setPart('profile', profile);
@@ -241,7 +256,12 @@ function PublicProfileSettingsPage() {
           </FormSection>
 
           <FormSection id="cover" title={t('publicProfile.cover')} hint={t('publicProfile.coverHint')}>
-            <CoverPicker value={form.profile.cover} collections={form.collections} onChange={setField('cover')} />
+            <CoverPicker
+              value={form.profile.cover}
+              collections={form.collections}
+              onChange={setField('cover')}
+              onUploaded={handleCoverUploaded}
+            />
           </FormSection>
 
           <FormSection id="look" title={t('publicProfile.look')} hint={t('publicProfile.lookHint')}>

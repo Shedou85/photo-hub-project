@@ -68,15 +68,3 @@ function readSessionTypes(?string $sessionTypes, ?string $specialties): array {
 function readLanguages(?string $languages): array {
     return $languages ? explode(',', $languages) : [];
 }
-
-/** The final photo a photographer chose as the cover, or null when it is gone or not theirs. */
-function findCoverPhoto(PDO $pdo, string $photoId, string $userId, bool $publicOnly = false): ?array {
-    $condition = $publicOnly ? " AND c.isPublicPortfolio = 1 AND c.status IN ('DELIVERED', 'DOWNLOADED')" : '';
-    $stmt = $pdo->prepare(
-        "SELECT e.id, e.thumbnailPath, e.lqip, c.id AS collectionId, c.portfolioTitle
-         FROM `EditedPhoto` e JOIN `Collection` c ON c.id = e.collectionId
-         WHERE e.id = ? AND c.userId = ?{$condition} LIMIT 1"
-    );
-    $stmt->execute([$photoId, $userId]);
-    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-}

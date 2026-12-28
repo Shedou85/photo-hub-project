@@ -242,6 +242,10 @@ switch ($requestUri) {
         require_once __DIR__ . '/profile/public-settings.php';
         break;
 
+    case '/profile/cover':
+        require_once __DIR__ . '/profile/cover.php';
+        break;
+
     case '/profile/portrait':
         require_once __DIR__ . '/profile/portrait.php';
         break;

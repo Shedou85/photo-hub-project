@@ -19,6 +19,21 @@ import { displayFont } from '../utils/displayFont';
 import { languageName } from '../utils/languageName';
 import { portfolioPreviewUrl } from '../utils/photoUrl';
 
+/**
+ * The photo at the top: uploaded, chosen from a collection, or else the newest collection's first.
+ * @returns {{photo: object, collectionId?: string, title: string, imageUrl: string, focus?: object}|null}
+ */
+function resolveCover({ profile, cover, collections: [newest] }, name) {
+  if (cover?.imageUrl) {
+    const { imageUrl, smallUrl, focus } = cover;
+    return { photo: { thumbnailUrl: smallUrl, srcSet: `${smallUrl} 900w, ${imageUrl} 2000w` }, title: name, imageUrl, focus };
+  }
+  const chosen = cover || (newest && { collectionId: newest.id, title: newest.title, photo: newest.photos[0] });
+  return chosen
+    ? { ...chosen, imageUrl: portfolioPreviewUrl(profile.username, chosen.collectionId, chosen.photo.id) }
+    : null;
+}
+
 const CONTAINER_CLASSES = 'w-full max-w-[1400px] mx-auto px-4 sm:px-8';
 // The space above each heading also keeps it clear of the bar with the page links
 const SECTION_CLASSES = `${CONTAINER_CLASSES} pt-14 sm:pt-20`;
@@ -34,8 +49,7 @@ function PublicProfilePage() {
   const { profile, collections } = data;
   const name = profile.name || profile.username;
   const headingFont = displayFont(profile.fontFamily);
-  const [newest] = collections;
-  const cover = data.cover || (newest && { collectionId: newest.id, title: newest.title, photo: newest.photos[0] });
+  const cover = resolveCover(data, name);
   const direct = directContacts(profile, t);
   const external = externalLinks(profile, t);
   const accentColor = profile.accentColor || '#ffffff';
@@ -61,7 +75,7 @@ function PublicProfilePage() {
         title={`${name} – ${t('publicProfile.seoSuffix')}`}
         description={profile.tagline || profile.bio?.slice(0, 155) || profile.sessionTypes.map(({ title }) => title).join(', ') || undefined}
         path={`/${profile.username}`}
-        image={cover ? portfolioPreviewUrl(profile.username, cover.collectionId, cover.photo.id) : undefined}
+        image={cover?.imageUrl}
       />
 
       {sections.length > 1 && (
@@ -82,6 +96,7 @@ function PublicProfilePage() {
               collectionId={cover.collectionId}
               photo={cover.photo}
               alt={cover.title}
+              focus={cover.focus}
               sizes="100vw"
               priority
             />

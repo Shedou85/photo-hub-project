@@ -1053,20 +1053,30 @@
       "TOO_MANY_SESSIONS": "Galima pridėti iki 12 fotosesijų.",
       "PORTRAIT_INVALID": "Nuotrauka netinka. Naudokite JPEG, PNG arba WEBP iki 10 MB.",
       "COLOR_INVALID": "Spalva turi būti tokia: #6366f1.",
-      "COVER_INVALID": "Ši nuotrauka nebeprieinama. Pasirinkite kitą."
+      "COVER_INVALID": "Ši nuotrauka nebeprieinama. Pasirinkite kitą.",
+      "COVER_FILE_INVALID": "Nuotrauka netinka. Naudokite JPEG, PNG arba WEBP iki 20 MB."
     },
     "uploadReady": "Įkelti paruoštą kolekciją",
     "photoLink": "Žiūrėti nuotrauką",
     "pageSections": "Puslapio dalys",
     "noContacts": "Klientai negali su jumis susisiekti. Įrašykite bent telefoną arba el. paštą.",
     "cover": "Viršelis",
-    "coverHint": "Didelė nuotrauka puslapio viršuje. Geriausiai tinka tokia, kur svarbiausia yra viduryje: telefone kraštai nukerpami.",
+    "coverHint": "Didelė nuotrauka puslapio viršuje. Telefone jos šonai nukerpami.",
     "coverAuto": "Rodoma pirma naujausios kolekcijos nuotrauka.",
     "coverChosen": "Rodoma jūsų pasirinkta nuotrauka.",
     "coverHidden": "Pasirinktos nuotraukos kolekcija išjungta, todėl rodoma pirma naujausios kolekcijos nuotrauka.",
-    "coverEmpty": "Pirmiausia įjunkite bent vieną kolekciją skiltyje „Darbai“.",
-    "coverChoose": "Pasirinkti nuotrauką",
+    "coverEmpty": "Įkelkite savo nuotrauką arba įjunkite bent vieną kolekciją skiltyje „Darbai“.",
+    "coverChoose": "Pasirinkti iš kolekcijos",
     "coverReset": "Parinkti automatiškai",
-    "coverCollection": "Kolekcija"
+    "coverCollection": "Kolekcija",
+    "coverUpload": "Įkelti savo nuotrauką",
+    "coverSaved": "Viršelis įkeltas",
+    "coverUploaded": "Rodoma jūsų įkelta nuotrauka. Ji nepriklauso nuo kolekcijų.",
+    "coverDesktop": "Kompiuteryje",
+    "coverPhone": "Telefone",
+    "focus": "Svarbiausia vieta",
+    "focusHint": "Spustelėkite nuotraukoje, pavyzdžiui, veidą. Ši vieta liks matoma visuose ekranuose.",
+    "focusX": "Kairė – dešinė",
+    "focusY": "Viršus – apačia"
   }
 }

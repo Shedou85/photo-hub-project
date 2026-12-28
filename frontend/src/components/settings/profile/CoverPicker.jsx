@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
+import { toast } from 'sonner';
 import { api } from '../../../lib/api';
 import { photoUrl } from '../../../utils/photoUrl';
+import { CoverFrames, FocusPicker } from './CoverPreview';
 import { INPUT_CLASSES } from './formControls';
 
-const BUTTON_CLASSES = 'min-h-[44px] px-4 text-sm font-semibold rounded-lg border border-white/20 text-white hover:bg-white/[0.08] transition-colors';
+const BUTTON_CLASSES = 'min-h-[44px] px-4 text-sm font-semibold rounded-lg border border-white/20 text-white hover:bg-white/[0.08] transition-colors disabled:opacity-50';
 
 /** Thumbnails of one collection's final photos to choose from. */
 function PhotoChoices({ collectionId, selectedId, onSelect }) {
@@ -35,7 +37,7 @@ function PhotoChoices({ collectionId, selectedId, onSelect }) {
               type="button"
               aria-pressed={photo.id === selectedId}
               aria-label={photo.filename}
-              onClick={() => onSelect({ id: photo.id, collectionId, thumbnailUrl })}
+              onClick={() => onSelect({ id: photo.id, collectionId, thumbnailUrl, focus: null })}
               className={clsx(
                 'block w-full aspect-[3/2] p-0 rounded-lg overflow-hidden bg-white/[0.06] border-0 outline outline-2 outline-offset-1 focus-visible:outline-white',
                 photo.id === selectedId ? 'outline-indigo-400' : 'outline-transparent hover:outline-white/40'
@@ -51,41 +53,72 @@ function PhotoChoices({ collectionId, selectedId, onSelect }) {
 }
 
 /**
- * Photo at the top of the public page.
- * @param {{id: string, collectionId: string, thumbnailUrl: string}|null} value - null: chosen automatically
+ * Photo at the top of the public page: uploaded, chosen from a collection, or automatic.
+ * Uploading takes effect at once; the other choices are part of the form.
+ * @param {{id: string|null, collectionId: string|null, thumbnailUrl: string, focus: object|null}|null} value -
+ *   null: chosen automatically; without an id: uploaded
  * @param {Array} collections - collections from the form; only the public ones can be used
  */
-function CoverPicker({ value, collections, onChange }) {
+function CoverPicker({ value, collections, onChange, onUploaded }) {
   const { t } = useTranslation();
+  const inputRef = useRef(null);
   const [open, setOpen] = useState(false);
-  const [chosenId, setChosenId] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [collectionId, setCollectionId] = useState(null);
 
   const available = collections.filter(({ isPublic }) => isPublic);
-  const isUsable = value && available.some(({ id }) => id === value.collectionId);
-  const current = available.find(({ id }) => id === (chosenId ?? value?.collectionId)) || available[0];
+  const isUploaded = value !== null && value.id === null;
+  const isUsable = isUploaded || (value !== null && available.some(({ id }) => id === value.collectionId));
+  const shownUrl = isUsable ? value.thumbnailUrl : available[0]?.thumbnailUrl;
+  const current = available.find(({ id }) => id === (collectionId ?? value?.collectionId)) || available[0];
 
-  if (available.length === 0) return <p className="m-0 text-sm text-white/70">{t('publicProfile.coverEmpty')}</p>;
+  const status = () => {
+    if (isUploaded) return 'coverUploaded';
+    if (isUsable) return 'coverChosen';
+    if (value) return 'coverHidden';
+    return available.length > 0 ? 'coverAuto' : 'coverEmpty';
+  };
+
+  const upload = async (file) => {
+    if (!file) return;
+    const body = new FormData();
+    body.append('cover', file);
+    setUploading(true);
+    const { data, error } = await api.post('/profile/cover', body);
+    setUploading(false);
+    if (error || !data?.cover) {
+      toast.error(t([`publicProfile.errors.${error}`, 'publicProfile.saveFailed']));
+      return;
+    }
+    setOpen(false);
+    onUploaded(data.cover);
+    toast.success(t('publicProfile.coverSaved'));
+  };
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-5">
-        <div className="w-48 aspect-video shrink-0 rounded-lg overflow-hidden bg-white/[0.06] border border-white/15">
-          <img
-            src={(isUsable ? value : available[0]).thumbnailUrl || undefined}
-            alt={t('publicProfile.cover')}
-            className="w-full h-full object-cover object-[50%_30%]"
-          />
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+        {shownUrl && <CoverFrames url={shownUrl} focus={isUsable ? value.focus : null} />}
         <div className="min-w-0">
-          <p className="m-0 mb-3 text-sm text-white/70">
-            {t(isUsable ? 'publicProfile.coverChosen' : value ? 'publicProfile.coverHidden' : 'publicProfile.coverAuto')}
-          </p>
+          <p className="m-0 mb-3 text-sm text-white/70">{t(`publicProfile.${status()}`)}</p>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }}
+          />
           <div className="flex flex-wrap gap-2">
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={BUTTON_CLASSES}>
-              {t(open ? 'publicProfile.close' : 'publicProfile.coverChoose')}
+            <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className={BUTTON_CLASSES}>
+              {t(uploading ? 'publicProfile.uploading' : 'publicProfile.coverUpload')}
             </button>
+            {available.length > 0 && (
+              <button type="button" aria-expanded={open} disabled={uploading} onClick={() => setOpen(!open)} className={BUTTON_CLASSES}>
+                {t(open ? 'publicProfile.close' : 'publicProfile.coverChoose')}
+              </button>
+            )}
             {value && (
-              <button type="button" onClick={() => onChange(null)} className={BUTTON_CLASSES}>
+              <button type="button" disabled={uploading} onClick={() => onChange(null)} className={BUTTON_CLASSES}>
                 {t('publicProfile.coverReset')}
               </button>
             )}
@@ -93,7 +126,7 @@ function CoverPicker({ value, collections, onChange }) {
         </div>
       </div>
 
-      {open && (
+      {open && current && (
         <div className="mt-5 space-y-4">
           {available.length > 1 && (
             <div className="max-w-sm">
@@ -103,7 +136,7 @@ function CoverPicker({ value, collections, onChange }) {
               <select
                 id="cover-collection"
                 value={current.id}
-                onChange={(e) => setChosenId(e.target.value)}
+                onChange={(e) => setCollectionId(e.target.value)}
                 className={clsx(INPUT_CLASSES, '[&>option]:bg-surface-dark')}
               >
                 {available.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -112,6 +145,10 @@ function CoverPicker({ value, collections, onChange }) {
           )}
           <PhotoChoices key={current.id} collectionId={current.id} selectedId={value?.id} onSelect={onChange} />
         </div>
+      )}
+
+      {isUsable && value.thumbnailUrl && (
+        <FocusPicker url={value.thumbnailUrl} focus={value.focus} onChange={(focus) => onChange({ ...value, focus })} />
       )}
     </>
   );

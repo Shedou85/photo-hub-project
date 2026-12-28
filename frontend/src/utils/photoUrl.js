@@ -11,6 +11,7 @@ export const portfolioPreviewUrl = (username, collectionId, photoId) =>
 
 /** srcset for page layouts: the 400px thumbnail, or the preview where the photo is shown larger. */
 export const portfolioSrcSet = (username, collectionId, photo) => {
+  if (photo.srcSet) return photo.srcSet;
   const preview = photo.previewUrl || `${portfolioPreviewUrl(username, collectionId, photo.id)}?grid`;
   return photo.thumbnailUrl ? `${photo.thumbnailUrl} 400w, ${preview} 1600w` : `${preview} 1600w`;
 };

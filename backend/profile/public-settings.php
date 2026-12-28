@@ -11,6 +11,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
 require_once __DIR__ . '/../helpers/username.php';
 require_once __DIR__ . '/../helpers/profile-fields.php';
+require_once __DIR__ . '/../helpers/profile-cover.php';
 require_once __DIR__ . '/../helpers/r2.php';
 
 header('Content-Type: application/json');
@@ -138,6 +139,20 @@ try {
                 failPublicProfile(400, 'COVER_INVALID');
             }
         }
+        if (array_key_exists('coverFocus', $data)) {
+            $focus = $data['coverFocus'];
+            foreach (['x' => 'coverFocusX', 'y' => 'coverFocusY'] as $axis => $column) {
+                $columns[$column] = is_array($focus) ? min(100, max(0, (int) ($focus[$axis] ?? 50))) : null;
+            }
+        }
+        // The uploaded cover goes when another one is chosen
+        $unusedCover = null;
+        if (isset($columns['coverPhotoId']) || ($data['coverUpload'] ?? null) === false) {
+            $stmt = $pdo->prepare('SELECT coverPath FROM `User` WHERE id = ? LIMIT 1');
+            $stmt->execute([$userId]);
+            $unusedCover = $stmt->fetchColumn() ?: null;
+            $columns['coverPath'] = null;
+        }
 
         $columns['updatedAt'] = date('Y-m-d H:i:s.v');
         $assignments = implode(', ', array_map(fn(string $column) => "`{$column}` = ?", array_keys($columns)));
@@ -151,12 +166,15 @@ try {
             }
             throw $e;
         }
+        if ($unusedCover !== null) {
+            deleteUploadedCover($unusedCover);
+        }
     }
 
     $stmt = $pdo->prepare(
-        'SELECT name, bio, username, isProfilePublic, profileTagline, specialties, location, websiteUrl,
+        'SELECT id, name, bio, username, isProfilePublic, profileTagline, specialties, location, websiteUrl,
                 instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes, portraitPath,
-                coverPhotoId
+                coverPath, coverPhotoId, coverFocusX, coverFocusY
          FROM `User` WHERE id = ? LIMIT 1'
     );
     $stmt->execute([$userId]);
@@ -171,13 +189,11 @@ try {
     $profile['languages'] = readLanguages($profile['languages']);
     $profile['sessionTypes'] = readSessionTypes($profile['sessionTypes'], $profile['specialties']);
     $profile['portraitUrl'] = $profile['portraitPath'] ? r2GetUrl($profile['portraitPath']) : null;
-    $cover = $profile['coverPhotoId'] ? findCoverPhoto($pdo, $profile['coverPhotoId'], $userId) : null;
-    $profile['cover'] = $cover ? [
-        'id' => $cover['id'],
-        'collectionId' => $cover['collectionId'],
-        'thumbnailUrl' => $cover['thumbnailPath'] ? r2GetUrl($cover['thumbnailPath']) : null,
-    ] : null;
-    unset($profile['specialties'], $profile['portraitPath'], $profile['coverPhotoId']);
+    $profile['cover'] = coverSettings($pdo, $profile);
+    unset(
+        $profile['id'], $profile['specialties'], $profile['portraitPath'],
+        $profile['coverPath'], $profile['coverPhotoId'], $profile['coverFocusX'], $profile['coverFocusY']
+    );
 
     $stmt = $pdo->prepare(
         "SELECT c.id, c.name, c.isPublicPortfolio, c.portfolioTitle, COUNT(e.id) AS photoCount,
