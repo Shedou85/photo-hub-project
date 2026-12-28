@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
 import { withTranslation } from 'react-i18next';
+import { reportError } from '../lib/errorReports';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -13,6 +14,7 @@ class ErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught:', error, errorInfo);
+    reportError(error);
   }
 
   handleReset = () => {

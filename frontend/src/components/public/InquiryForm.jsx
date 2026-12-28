@@ -14,7 +14,8 @@ function Field({ label, optional, as: Input = 'input', className, children, ...p
   const id = useId();
   const { t } = useTranslation();
   return (
-    <div className={clsx('min-w-0', className)}>
+    // A label that takes two lines must not push its field below the one beside it
+    <div className={clsx('min-w-0 flex flex-col justify-end', className)}>
       <label htmlFor={id} className="block mb-1.5 text-white/90">
         {label}
         {optional && <span className="text-viewer-muted"> ({t('inquiry.optional')})</span>}

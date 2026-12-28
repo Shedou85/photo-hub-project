@@ -124,6 +124,7 @@ export async function startBackend() {
   };
   copy(BACKEND, '/app');
   php.mkdir('/r2');
+  php.writeFile('/app/client-errors.php', "<?php ini_set('error_log', '/browser.log'); ?>" + fs.readFileSync(path.join(BACKEND, 'client-errors.php'), 'utf8'));
   php.mkdir('/app/vendor');
 
   const realR2 = fs.readFileSync(path.join(BACKEND, 'helpers/r2.php'), 'utf8');

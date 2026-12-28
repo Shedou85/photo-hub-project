@@ -125,7 +125,7 @@ test('free mode never schedules a deletion, and the ZIP lists missing photos', a
 });
 
 test('maintenance scripts do not run from the web', async () => {
-  for (const script of ['auto-archive', 'cleanup-archived', 'cleanup-originals', 'daily-digest', 'expiry-reminders'].map((n) => `cron/${n}`)
+  for (const script of ['auto-archive', 'cleanup-archived', 'cleanup-originals', 'daily-digest', 'expiry-reminders', 'error-watch'].map((n) => `cron/${n}`)
     .concat(['generate-lqip', 'generate-thumbnails', 'migrate-to-r2', 'randomize-storage-keys'].map((n) => `migrations/${n}`))) {
     assert.deepEqual(await app.runFile(`${script}.php`), { status: 404, text: '' }, script);
   }
@@ -357,4 +357,60 @@ test('the inquiry form can be turned off', async () => {
   assert.equal(await isShown(), false);
   const closed = await app.browser()('POST', '/u/busy/inquiry', { name: 'Eve', email: 'eve@example.test', message: 'Hi' });
   assert.equal(closed.status, 404);
+});
+
+test('new errors are emailed to the owner once a day', async () => {
+  app.takeMails();
+  const run = async (added, { sites = {}, seconds = 0 } = {}) => {
+    const output = await app.runCode(`<?php
+      require '/app/helpers/error-watch.php';
+      file_put_contents('/errors.log', base64_decode('${Buffer.from(added).toString('base64')}'), FILE_APPEND);
+      if (${seconds}) {
+        $state = json_decode(file_get_contents('/watch.json'), true);
+        $state['reported'] = array_map(fn($time) => $time - ${seconds}, $state['reported']);
+        file_put_contents('/watch.json', json_encode($state));
+      }
+      echo json_encode(watchErrors(['/errors.log', '/missing.log'], '/watch.json', json_decode('${JSON.stringify(sites)}', true)));`);
+    return [JSON.parse(output), app.takeMails().map((mail) => mail.subject)];
+  };
+  const line = (text) => `[28-Dec-2026 16:57:02 UTC] ${text}\n`;
+  const failed = (id) => line(`Photo ${id} failed for bob@example.test\nsecond line`);
+
+  assert.deepEqual(await run(line('Old error')), [[], []]);
+  assert.deepEqual(await run(failed('cl19c966cd685f89e3dbcf75') + failed('cl29c966cd685f89e3dbcf76')
+    + line('ZIP download complete for collection cl1: 3 files added') + line('[browser] TypeError: x | /a | s1')
+    + line('[browser] TypeError: x | /b | s2') + '[28-Dec-2026 16:58:00 UTC] Half a li'), [{
+    'Serverio klaidos': [['Photo cl19c966cd685f89e3dbcf75 failed for ***@***\nsecond line', 'Kartų: 2, paskutinį kartą 18:57']],
+    'Klaidos lankytojų naršyklėse': [['[browser] TypeError: x | /a | s1', 'Kartų: 2, paskutinį kartą 18:57']],
+  }, ['PixelForge: naujos klaidos']]);
+  const [half] = await run('ne\n' + failed('cl39c966cd685f89e3dbcf77'));
+  assert.deepEqual(half, { 'Serverio klaidos': [['Half a line', 'Kartų: 1, paskutinį kartą 18:58']] });
+  assert.deepEqual(Object.keys((await run(failed('cl4'), { seconds: 90000 }))[0]), ['Serverio klaidos']);
+
+  const site = 'https://pixelforge.test/';
+  assert.deepEqual((await run('', { sites: { [site]: 'HTTP 500' } }))[1], ['PixelForge neatsidaro']);
+  assert.deepEqual((await run('', { sites: { [site]: 'HTTP 500' } }))[1], []);
+  assert.deepEqual((await run('', { sites: { [site]: null } }))[1], ['PixelForge vėl veikia']);
+  assert.deepEqual((await run('', { sites: { [site]: null } }))[1], []);
+});
+
+test('browser errors reach the log as one line without secret addresses', async () => {
+  await app.clearRateLimits();
+  const call = app.browser();
+  const read = () => app.runCode("<?php echo @file_get_contents('/browser.log'); @unlink('/browser.log');");
+  await read();
+  const answer = await call('POST', '/client-errors', {
+    message: "TypeError: a\n[28-Dec-2026 10:00:00 UTC] fake | b",
+    page: '/deliver/secret1/x',
+    stack: 'at f (https://pixelforge.pro/assets/a.js:1:2)\nat https://pixelforge.pro/share/secret2?token=secret3',
+  });
+  assert.deepEqual([answer.status, answer.text], [204, '']);
+  const log = await read();
+  assert.equal(log.trim().split('\n').length, 1);
+  assert.match(log, /\[browser\] TypeError: a \[28-Dec-2026 10:00:00 UTC\] fake \/ b \| \/deliver\/:id\/x \| at f \(https:\/\/pixelforge\.pro\/assets\/a\.js:1:2\) at \S+\/share\/:id \| test/);
+  assert.doesNotMatch(log, /secret/);
+  for (const body of [{}, { message: ['x'] }, 'text']) assert.equal((await call('POST', '/client-errors', body)).status, 204);
+  assert.equal(await read(), '');
+  for (let i = 0; i < 12; i++) await call('POST', '/client-errors', { message: 'again' });
+  assert.equal((await read()).trim().split('\n').length, 9);
 });

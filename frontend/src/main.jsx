@@ -6,6 +6,9 @@ import App from './App.jsx'
 import './index.css'
 import './i18n.js'
 import { AuthProvider } from './contexts/AuthContext.jsx'
+import { watchErrors } from './lib/errorReports.js'
+
+watchErrors()
 
 // After a deploy, an already open tab may ask for a chunk that no longer exists.
 // Reload once to pick up the new version; the timestamp prevents a reload loop.

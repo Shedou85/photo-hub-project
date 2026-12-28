@@ -326,6 +326,15 @@ switch ($requestUri) {
         require_once __DIR__ . '/sitemap-profiles.php';
         break;
 
+    case '/client-errors':
+        if ($requestMethod === 'POST') {
+            require_once __DIR__ . '/client-errors.php';
+        } else {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+        }
+        break;
+
     case '/feedback':
         if ($requestMethod === 'POST') {
             require_once __DIR__ . '/feedback/submit.php';
