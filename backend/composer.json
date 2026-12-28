@@ -1,8 +1,6 @@
 {
     "require": {
-        "nelmio/cors-bundle": "^2.1",
         "maennchen/zipstream-php": "^3.0",
-        "vlucas/phpdotenv": "^5.5",
         "google/apiclient": "^2.16",
         "phpmailer/phpmailer": "^7.0",
         "aws/aws-sdk-php": "^3.0",
