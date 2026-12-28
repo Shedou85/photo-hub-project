@@ -259,7 +259,7 @@ const MainLayout = () => {
 
           {/* Top bar with language switcher */}
           <div className="flex items-center justify-end px-6 py-2.5 header-glass divider-glow divider-glow-full sticky top-0 z-30">
-            <LanguageSwitcher />
+            <LanguageSwitcher keepAddress />
           </div>
 
           {/* Page content */}

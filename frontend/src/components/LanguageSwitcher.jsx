@@ -1,4 +1,6 @@
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { languageAddress, parseLanguageAddress } from '../utils/languageAddress';
 
 const LANGUAGES = [
   { value: 'lt', label: 'LT' },
@@ -6,8 +8,21 @@ const LANGUAGES = [
   { value: 'ru', label: 'RU' },
 ];
 
-export default function LanguageSwitcher({ className }) {
+/**
+ * @param {boolean} [keepAddress] - for the app menu: signed-in users have one address for all languages
+ */
+export default function LanguageSwitcher({ className, keepAddress = false }) {
   const { i18n } = useTranslation();
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+
+  const choose = (language) => {
+    i18n.changeLanguage(language);
+    const address = parseLanguageAddress(pathname);
+    if (address && !keepAddress) {
+      navigate({ pathname: languageAddress(address.page, language), search, hash }, { replace: true });
+    }
+  };
 
   const activeIndex = LANGUAGES.findIndex((l) => l.value === i18n.language);
 
@@ -33,7 +48,7 @@ export default function LanguageSwitcher({ className }) {
             key={lang.value}
             role="radio"
             aria-checked={isActive}
-            onClick={() => i18n.changeLanguage(lang.value)}
+            onClick={() => choose(lang.value)}
             className={`relative z-10 px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer bg-transparent border-none transition-colors duration-200 ${
               isActive ? 'text-white' : 'text-white/70 hover:text-white'
             }`}

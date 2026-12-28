@@ -15,12 +15,16 @@
   RewriteRule ^robots\.txt$ - [L]
 
   # Crawlers get pages with the text and link preview already in the HTML:
-  # home.html and faq.html come from scripts/prerender.mjs, the rest from profile-meta.php.
-  # Everybody else skips these three rules.
+  # home*.html and faq*.html come from scripts/prerender.mjs, the rest from profile-meta.php.
+  # Everybody else skips these seven rules.
   RewriteCond %{HTTP_USER_AGENT} !(googlebot|google-inspectiontool|bingbot|duckduckbot|yandexbot|applebot|facebookexternalhit|facebot|twitterbot|linkedinbot|pinterestbot|whatsapp|telegrambot|slackbot|discordbot|skypeuripreview|viber|redditbot|oai-searchbot|chatgpt-user|perplexity|claude-user|claude-searchbot) [NC]
-  RewriteRule ^ - [S=3]
+  RewriteRule ^ - [S=7]
   RewriteRule ^$ home.html [L]
   RewriteRule ^faq/?$ faq.html [L]
+  RewriteRule ^lt/?$ home-lt.html [NC,L]
+  RewriteRule ^ru/?$ home-ru.html [NC,L]
+  RewriteRule ^lt/faq/?$ faq-lt.html [NC,L]
+  RewriteRule ^ru/faq/?$ faq-ru.html [NC,L]
   RewriteCond %{REQUEST_URI} !^/(login|register|forgot-password|reset-password|verify-email|share|deliver|privacy|terms|faq|profile|public-profile|collections|collection|payments|admin|assets)(/|$)
   RewriteRule ^[A-Za-z0-9-]+(/[A-Za-z0-9_-]+)?/?$ profile-meta.php [L]
 

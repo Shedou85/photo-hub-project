@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
 import { useAuth } from './contexts/AuthContext';
@@ -11,6 +11,7 @@ import CookieConsentBanner from './components/CookieConsentBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import SessionExpiredModal from './components/SessionExpiredModal';
 import { useSaveLanguage } from './hooks/useSaveLanguage';
+import { allAddresses, parseLanguageAddress } from './utils/languageAddress';
 import { initGA, trackPageView } from './lib/analytics';
 import { initMetaPixel } from './lib/metaPixel';
 
@@ -38,7 +39,11 @@ const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'));
 const PublicGalleryPage = lazy(() => import('./pages/PublicGalleryPage'));
 
 // Landing visitors: fetch the page while the session check is still running
-if (window.location.pathname === '/') loadHomePage().catch(() => {});
+if (parseLanguageAddress(window.location.pathname)?.page === '/') loadHomePage().catch(() => {});
+
+const TRANSLATED_ADDRESSES = ['/', '/faq'].flatMap((page) =>
+  allAddresses(page).filter((path) => path !== page).map((path) => ({ page, path }))
+);
 
 function PageLoader() {
   return (
@@ -53,9 +58,23 @@ function PageLoader() {
 
 function ScrollToTop() {
   const { pathname } = useLocation();
+  // Choosing another language is not a move to another page
+  const page = parseLanguageAddress(pathname)?.page ?? pathname;
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [page]);
+  return null;
+}
+
+/** Signed-in users who open a /lt or /ru link keep the language of their account. */
+function BackToAccountLanguage({ to }) {
+  const { user } = useAuth();
+  const { i18n } = useTranslation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (user.locale) i18n.changeLanguage(user.locale);
+    navigate(to, { replace: true });
+  }, [user, i18n, navigate, to]);
   return null;
 }
 
@@ -80,8 +99,17 @@ function App() {
     } catch { /* storage unavailable */ }
   }, []);
 
-  // Track SPA page views after GA is ready
   const location = useLocation();
+
+  // The first address is read in i18n.js; this follows links and the back button
+  useEffect(() => {
+    const language = parseLanguageAddress(location.pathname)?.language;
+    if (language && language !== i18n.language) i18n.changeLanguage(language);
+    // Not on every language change: the switcher changes the language first and the address after it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
+  // Track SPA page views after GA is ready
   useEffect(() => {
     trackPageView(location.pathname);
   }, [location.pathname]);
@@ -97,7 +125,12 @@ function App() {
     <ScrollToTop />
     <Suspense fallback={<PageLoader />}>
     <Routes>
-      <Route path="/" element={isAuthenticated ? <Navigate to="/collections" replace /> : <HomePage />} />
+      {TRANSLATED_ADDRESSES.map(({ page, path }) => isAuthenticated && (
+        <Route key={path} path={path} element={<BackToAccountLanguage to={page === '/' ? '/collections' : page} />} />
+      ))}
+      {allAddresses('/').map((path) => (
+        <Route key={path} path={path} element={isAuthenticated ? <Navigate to="/collections" replace /> : <HomePage />} />
+      ))}
       <Route path="/login" element={isAuthenticated ? <Navigate to="/collections" replace /> : <LoginPage />} />
       <Route path="/register" element={isAuthenticated ? <Navigate to="/collections" replace /> : <RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -109,7 +142,7 @@ function App() {
       <Route path="/terms" element={<TermsPage />} />
 
       <Route element={<PublicOrAppLayout />}>
-        <Route path="/faq" element={<FaqPage />} />
+        {allAddresses('/faq').map((path) => <Route key={path} path={path} element={<FaqPage />} />)}
       </Route>
 
       <Route element={<ProtectedRoute><ResponsiveLayout /></ProtectedRoute>}>

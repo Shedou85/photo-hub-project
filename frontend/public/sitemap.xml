@@ -1,15 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://pixelforge.pro/</loc>
-    <lastmod>2026-03-27</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pixelforge.pro/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pixelforge.pro/"/>
+    <xhtml:link rel="alternate" hreflang="lt" href="https://pixelforge.pro/lt"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://pixelforge.pro/ru"/>
+  </url>
+  <url>
+    <loc>https://pixelforge.pro/lt</loc>
+    <lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pixelforge.pro/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pixelforge.pro/"/>
+    <xhtml:link rel="alternate" hreflang="lt" href="https://pixelforge.pro/lt"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://pixelforge.pro/ru"/>
+  </url>
+  <url>
+    <loc>https://pixelforge.pro/ru</loc>
+    <lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pixelforge.pro/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pixelforge.pro/"/>
+    <xhtml:link rel="alternate" hreflang="lt" href="https://pixelforge.pro/lt"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://pixelforge.pro/ru"/>
   </url>
   <url>
     <loc>https://pixelforge.pro/faq</loc>
-    <lastmod>2026-03-27</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
+    <lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pixelforge.pro/faq"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pixelforge.pro/faq"/>
+    <xhtml:link rel="alternate" hreflang="lt" href="https://pixelforge.pro/lt/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://pixelforge.pro/ru/faq"/>
+  </url>
+  <url>
+    <loc>https://pixelforge.pro/lt/faq</loc>
+    <lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pixelforge.pro/faq"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pixelforge.pro/faq"/>
+    <xhtml:link rel="alternate" hreflang="lt" href="https://pixelforge.pro/lt/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://pixelforge.pro/ru/faq"/>
+  </url>
+  <url>
+    <loc>https://pixelforge.pro/ru/faq</loc>
+    <lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://pixelforge.pro/faq"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://pixelforge.pro/faq"/>
+    <xhtml:link rel="alternate" hreflang="lt" href="https://pixelforge.pro/lt/faq"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://pixelforge.pro/ru/faq"/>
   </url>
 </urlset>

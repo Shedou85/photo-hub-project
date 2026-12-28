@@ -1,5 +1,7 @@
 import { Helmet } from 'react-helmet-async';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { languageAddress, languageAlternates, parseLanguageAddress } from '../utils/languageAddress';
 
 const SITE_NAME = 'PixelForge';
 const BASE_URL = 'https://pixelforge.pro';
@@ -10,7 +12,10 @@ const LOCALE_MAP = { en: 'en_US', lt: 'lt_LT', ru: 'ru_RU' };
 function SEO({ title, description, path = '/', noindex = false, image }) {
   const { i18n } = useTranslation();
   const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} — Professional Photo Delivery for Photographers`;
-  const canonicalUrl = `${BASE_URL}${path}`;
+  const { pathname } = useLocation();
+  const translated = parseLanguageAddress(path);
+  const address = translated ? languageAddress(path, parseLanguageAddress(pathname)?.language) : path;
+  const canonicalUrl = `${BASE_URL}${address}`;
   const ogImage = image || DEFAULT_OG_IMAGE;
   const ogLocale = LOCALE_MAP[i18n.language] || 'en_US';
 
@@ -19,6 +24,9 @@ function SEO({ title, description, path = '/', noindex = false, image }) {
       <title>{fullTitle}</title>
       {description && <meta name="description" content={description} />}
       <link rel="canonical" href={canonicalUrl} />
+      {translated && languageAlternates(path).map((alternate) => (
+        <link key={alternate.hreflang} rel="alternate" hrefLang={alternate.hreflang} href={`${BASE_URL}${alternate.path}`} />
+      ))}
       {noindex && <meta name="robots" content="noindex, nofollow" />}
 
       {/* Open Graph */}

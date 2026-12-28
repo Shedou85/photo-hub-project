@@ -1,8 +1,7 @@
 /**
  * Runs after `vite build`: writes the homepage and the FAQ as ready HTML for crawlers
- * (dist/home.html and dist/faq.html). Visitors still get index.html; see public/.htaccess.
- *
- * The text is English, because that is what a crawler's own browser would choose.
+ * in every language (dist/home.html, dist/home-lt.html, dist/faq.html...). Visitors still get
+ * index.html; see public/.htaccess. Addresses: src/utils/languageAddress.js.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,10 +33,10 @@ await build({
 
 try {
   const { renderPublicPages } = await import(pathToFileURL(path.join(BUNDLE, 'prerender.mjs')));
-  for (const { file, head, body } of await renderPublicPages()) {
+  for (const { file, language, head, body } of await renderPublicPages()) {
     if (!head.includes('rel="canonical"') || !body.includes('<h1')) throw new Error(`${file} is incomplete`);
     const html = template
-      .replace('<html lang="lt">', '<html lang="en">')
+      .replace('<html lang="lt">', `<html lang="${language}">`)
       .replace(/<title[\s\S]*?<\/title>/, '')
       .replace(/[ \t]*<meta data-rh="true"[^>]*>\r?\n?/g, '')
       .replace('</head>', () => `${head}\n  </head>`)

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { photoUrl } from '../utils/photoUrl';
+import { languageAddress } from '../utils/languageAddress';
 import OptimizedImage from '../components/primitives/OptimizedImage';
 import SEO from '../components/SEO';
 import LanguageSwitcher from '../components/LanguageSwitcher';
@@ -91,7 +92,7 @@ const WORKFLOW_STATUSES = [
 ];
 
 function HomePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [promoPhotos, setPromoPhotos] = useState([]);
@@ -801,7 +802,7 @@ function HomePage() {
                 {!UNLIMITED_ACCESS && (
                 <li><a href="#plans" className="text-[13px] text-white/40 hover:text-white/70 transition-colors no-underline">{t('home.footer.pricing')}</a></li>
                 )}
-                <li><Link to="/faq" className="text-[13px] text-white/40 hover:text-white/70 transition-colors no-underline">{t('home.footer.faq')}</Link></li>
+                <li><Link to={languageAddress('/faq', i18n.language)} className="text-[13px] text-white/40 hover:text-white/70 transition-colors no-underline">{t('home.footer.faq')}</Link></li>
               </ul>
             </div>
 

@@ -94,7 +94,7 @@ const MobileLayout = () => {
           </button>
 
           {/* Language switcher */}
-          <LanguageSwitcher />
+          <LanguageSwitcher keepAddress />
         </div>
       </header>
 
