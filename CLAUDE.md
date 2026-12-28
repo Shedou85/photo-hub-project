@@ -210,6 +210,7 @@ cd backend && composer install
 ### Testing
 
 - **Backend** — `backend-tests/`, `npm test` there; runs the real PHP code in WebAssembly with SQLite, no PHP needed
+- `vlucas/phpdotenv` looks unused but the server's own `config.php` (not in the repo) needs it; do not remove it
 - **Vitest** — unit/component tests in `*.test.js(x)` files next to source. Setup: `__tests__/setup.js`, mock: `__tests__/mocks/i18n.js`, render helper: `__tests__/utils/test-utils.jsx`
 - **Playwright** — E2E suites in `frontend/e2e/`. Config: `playwright.config.js`
 - No PHPUnit yet for backend
