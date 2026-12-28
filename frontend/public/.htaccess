@@ -14,6 +14,16 @@
   RewriteRule ^sitemap\.xml$ - [L]
   RewriteRule ^robots\.txt$ - [L]
 
+  # Crawlers get pages with the text and link preview already in the HTML:
+  # home.html and faq.html come from scripts/prerender.mjs, the rest from profile-meta.php.
+  # Everybody else skips these three rules.
+  RewriteCond %{HTTP_USER_AGENT} !(googlebot|google-inspectiontool|bingbot|duckduckbot|yandexbot|applebot|facebookexternalhit|facebot|twitterbot|linkedinbot|pinterestbot|whatsapp|telegrambot|slackbot|discordbot|skypeuripreview|viber|redditbot|oai-searchbot|chatgpt-user|perplexity|claude-user|claude-searchbot) [NC]
+  RewriteRule ^ - [S=3]
+  RewriteRule ^$ home.html [L]
+  RewriteRule ^faq/?$ faq.html [L]
+  RewriteCond %{REQUEST_URI} !^/(login|register|forgot-password|reset-password|verify-email|share|deliver|privacy|terms|faq|profile|public-profile|collections|collection|payments|admin|assets)(/|$)
+  RewriteRule ^[A-Za-z0-9-]+(/[A-Za-z0-9_-]+)?/?$ profile-meta.php [L]
+
   # If file or directory exists — serve it
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

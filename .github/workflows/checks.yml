@@ -36,7 +36,7 @@ jobs:
           cache: npm
           cache-dependency-path: backend-tests/package-lock.json
       - name: PHP syntax
-        run: find backend -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 php -l
+        run: find backend frontend/public -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 php -l
       - run: npm ci
         working-directory: backend-tests
       - run: npm test
