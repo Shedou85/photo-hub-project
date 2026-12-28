@@ -59,9 +59,7 @@ try {
         ORDER BY lastDownload DESC
         LIMIT ? OFFSET ?
     ");
-    $summaryParams[] = $limit;
-    $summaryParams[] = $offset;
-    $summaryStmt->execute($summaryParams);
+    $summaryStmt->execute([...$summaryParams, $limit, $offset]);
     $collections = $summaryStmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Cast numeric fields

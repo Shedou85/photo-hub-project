@@ -14,3 +14,4 @@ Disallow: /share/
 Disallow: /deliver/
 
 Sitemap: https://pixelforge.pro/sitemap.xml
+Sitemap: https://api.pixelforge.pro/backend/sitemap-profiles.xml

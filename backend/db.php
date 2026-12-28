@@ -2,6 +2,11 @@
 // backend/db.php
 
 function getDbConnection() {
+    static $pdo = null; // One connection per request
+    if ($pdo !== null) {
+        return $pdo;
+    }
+
     $config = require __DIR__ . '/config.php';
 
     $dbConfig = $config['db'];

@@ -1,9 +1,7 @@
 import React, { createContext, useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { api, resetCsrfToken, setOnUnauthorized } from '../lib/api';
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
-// UNLIMITED_ACCESS: kai true — visi naudotojai matomi kaip PRO, visi plan tikrinimai išjungti.
-// Pakeiskite į false kai norėsite įjungti subscription logiką.
-const UNLIMITED_ACCESS = true;
 
 const AuthContext = createContext(null);
 

@@ -70,7 +70,7 @@ foreach (['Photo', 'EditedPhoto'] as $table) {
                 throw new RuntimeException('could not create thumbnail');
             }
 
-            $thumbKey = "collections/{$row['collectionId']}{$subPath}/{$row['id']}_thumb.jpg";
+            $thumbKey = "collections/{$row['collectionId']}{$subPath}/" . bin2hex(random_bytes(16)) . '_thumb.jpg';
             r2Upload($tmpThumbPath, $thumbKey, 'image/jpeg');
             $lqip = $row['lqip'] === null ? generateLqip($tmpThumbPath, 'image/jpeg') : null;
             $updateStmt->execute([$thumbKey, $lqip, $row['id']]);

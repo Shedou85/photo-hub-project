@@ -99,8 +99,9 @@ try {
             exit;
         }
 
+        $newHash = password_hash((string) $newPassword, PASSWORD_DEFAULT);
         $setParts[] = "password = ?";
-        $params[] = password_hash((string) $newPassword, PASSWORD_DEFAULT);
+        $params[] = $newHash;
     }
 
     if (empty($setParts)) {
@@ -117,6 +118,12 @@ try {
         WHERE id = ?
     ");
     $stmt->execute($params);
+
+    // Stay signed in here; every other session ends because its fingerprint is now old
+    if (isset($newHash)) {
+        session_regenerate_id(true);
+        $_SESSION['password_fp'] = passwordFingerprint($newHash);
+    }
 
     $stmt = $pdo->prepare("
         SELECT id, name, email, bio, createdAt, plan, role, subscriptionStatus,

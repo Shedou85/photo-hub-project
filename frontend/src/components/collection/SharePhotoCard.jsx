@@ -2,7 +2,7 @@ import { memo, useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import OptimizedImage from '../primitives/OptimizedImage';
 import SelectionBorder from '../primitives/SelectionBorder';
-import { photoUrl } from '../../utils/photoUrl';
+import { photoUrl, watermarkedPreviewUrl } from '../../utils/photoUrl';
 
 const SharePhotoCard = memo(({
   photo,
@@ -30,7 +30,10 @@ const SharePhotoCard = memo(({
   const watermarkedSrc = collection.watermarked && photo.watermarkedThumbnailPath
     ? photoUrl(photo.watermarkedThumbnailPath)
     : null;
-  const regularSrc = photoUrl(photo.thumbnailPath ?? photo.storagePath);
+  // Without a ready thumbnail, the server makes a watermarked preview on request
+  const regularSrc = collection.watermarked
+    ? watermarkedPreviewUrl(collection.shareId, photo.id)
+    : photoUrl(photo.thumbnailPath ?? photo.storagePath);
   
   const [currentSrc, setCurrentSrc] = useState(watermarkedSrc || regularSrc);
   const [hasFallbackTriggered, setHasFallbackTriggered] = useState(false);
@@ -62,7 +65,7 @@ const SharePhotoCard = memo(({
 
   const handleImageError = () => {
     if (watermarkedSrc && !hasFallbackTriggered) {
-      console.warn(`Watermarked image failed to load for photo ${photo.id}, falling back to regular thumbnail.`);
+      console.warn(`Watermarked image failed to load for photo ${photo.id}, falling back to the preview.`);
       setCurrentSrc(regularSrc);
       setHasFallbackTriggered(true);
     }

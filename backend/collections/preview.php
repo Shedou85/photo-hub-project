@@ -25,6 +25,22 @@ function previewError(int $code, string $message): never
 }
 
 // ---------------------------------------------------------------------------
+// Helper: send the watermarked copy and exit, or return when there is none yet.
+// ---------------------------------------------------------------------------
+function serveCachedPreview(string $cacheKey): void
+{
+    if (!r2Exists($cacheKey)) {
+        return;
+    }
+    $contents = (string) r2GetStream($cacheKey);
+    header('Content-Type: image/jpeg');
+    header('Cache-Control: private, max-age=3600');
+    header('Content-Length: ' . strlen($contents));
+    echo $contents;
+    exit;
+}
+
+// ---------------------------------------------------------------------------
 // Only GET is supported.
 // ---------------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -135,11 +151,14 @@ try {
     }
 
     // -------------------------------------------------------------------------
-    // Status gate — watermarked previews are only available during selection.
+    // Status gate — same statuses as the share page itself.
     // -------------------------------------------------------------------------
-    if ($collection['status'] !== 'SELECTING') {
-        previewError(403, 'Watermarked previews are only available during selection.');
+    if (!in_array($collection['status'], ['SELECTING', 'REVIEWING', 'DELIVERED', 'DOWNLOADED'], true)) {
+        previewError(403, 'Collection is not ready for sharing yet.');
     }
+
+    // The session is not needed any more. Keeping it open would load the photos one by one.
+    session_write_close();
 
     // -------------------------------------------------------------------------
     // Plan gate — feature is PRO-only.
@@ -174,19 +193,15 @@ try {
     // -------------------------------------------------------------------------
     // Attempt to serve from R2 cache — avoids regeneration on repeat requests.
     // -------------------------------------------------------------------------
-    try {
-        $cachedStream = r2GetStream($cacheKey);
+    serveCachedPreview($cacheKey);
 
-        header('Content-Type: image/jpeg');
-        header('Cache-Control: public, max-age=3600');
-
-        // Stream the cached object directly to the browser.
-        $contents = (string) $cachedStream;
-        header('Content-Length: ' . strlen($contents));
-        echo $contents;
-        exit;
-    } catch (\RuntimeException $e) {
-        // Cache miss — fall through to on-demand generation.
+    // Decoding a full-size photo takes a lot of memory, so only one is processed at a time.
+    // The lock is released when the request ends.
+    $lock = fopen(sys_get_temp_dir() . '/watermark-preview.lock', 'c');
+    if ($lock) {
+        flock($lock, LOCK_EX);
+        // Another request may have made it while this one waited
+        serveCachedPreview($cacheKey);
     }
 
     // -------------------------------------------------------------------------
@@ -281,7 +296,7 @@ try {
     // Output the watermarked image.
     // -------------------------------------------------------------------------
     header('Content-Type: image/jpeg');
-    header('Cache-Control: public, max-age=3600');
+    header('Cache-Control: private, max-age=3600');
     header('Content-Length: ' . filesize($tmpPath));
 
     readfile($tmpPath);

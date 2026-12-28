@@ -119,44 +119,11 @@ try {
 
     // Transition to DOWNLOADED status on first download (idempotent)
     if ($collection['status'] === 'DELIVERED') {
-        // Determine auto-archive delay based on user's plan
-        $planStmt = $pdo->prepare("SELECT u.plan FROM `User` u JOIN `Collection` c ON c.userId = u.id WHERE c.id = ? LIMIT 1");
-        $planStmt->execute([$collectionId]);
-        $userPlan = $planStmt->fetchColumn();
-
-        $autoArchiveDays = match ($userPlan) {
-            'FREE_TRIAL' => 7,
-            'STANDARD'   => 30,
-            default       => null, // PRO: no auto-archive
-        };
-
-        if ($autoArchiveDays !== null) {
-            $autoArchiveAt = date('Y-m-d H:i:s', strtotime("+{$autoArchiveDays} days"));
-            $updateStmt = $pdo->prepare("
-                UPDATE Collection
-                SET status = 'DOWNLOADED', updatedAt = NOW(3), autoArchiveAt = ?
-                WHERE id = ? AND status = 'DELIVERED'
-            ");
-            $updateStmt->execute([$autoArchiveAt, $collectionId]);
-        } else {
-            $updateStmt = $pdo->prepare("
-                UPDATE Collection
-                SET status = 'DOWNLOADED', updatedAt = NOW(3)
-                WHERE id = ? AND status = 'DELIVERED'
-            ");
-            $updateStmt->execute([$collectionId]);
-        }
-
-        if ($updateStmt->rowCount() > 0) {
-            error_log("Collection {$collectionId} transitioned to DOWNLOADED status via ZIP download");
-            try {
-                require_once __DIR__ . '/../helpers/mailer.php';
-                sendDownloadNotification($pdo, $collectionId);
-            } catch (\Throwable $e) {
-                error_log('[zip-download] Notification failed: ' . $e->getMessage());
-            }
-        }
+        markCollectionDownloaded($pdo, $collectionId);
     }
+
+    // The session is not needed any more. Keeping it open would block this visitor's other requests.
+    session_write_close();
 
     // --- POINT OF NO RETURN: Headers will be sent, no more JSON responses ---
 
@@ -171,18 +138,18 @@ try {
     ignore_user_abort(true);
     ini_set('zlib.output_compression', 0);
 
-    // Sanitize collection name for ZIP filename
-    $safeCollectionName = preg_replace('/[^A-Za-z0-9_\-\. ]/', '', $collectionName);
-    if (empty($safeCollectionName)) {
-        $safeCollectionName = 'collection';
+    // The full name for current browsers, and a plain ASCII one for old ones
+    $zipFilename = trim(preg_replace('#[\x00-\x1F\x7F/\\\\:*?"<>|]+#u', ' ', $collectionName) ?? '');
+    $zipFilename = ($zipFilename !== '' ? $zipFilename : 'collection') . '.zip';
+    $asciiFilename = preg_replace('/[^A-Za-z0-9_\-. ]/', '', $zipFilename);
+    if ($asciiFilename === '.zip') {
+        $asciiFilename = 'collection.zip';
     }
-    $zipFilename = $safeCollectionName . '.zip';
 
     // Send headers BEFORE ZipStream initialization
     header('Content-Type: application/zip');
-    header('Content-Disposition: attachment; filename="' . $zipFilename . '"');
+    header('Content-Disposition: attachment; filename="' . $asciiFilename . '"; filename*=UTF-8\'\'' . rawurlencode($zipFilename));
     header('Content-Transfer-Encoding: binary');
-    header('Accept-Ranges: bytes');
     header('X-Accel-Buffering: no'); // Nginx compatibility
     header('Cache-Control: no-cache, no-store, must-revalidate');
     header('Pragma: no-cache');
@@ -198,24 +165,50 @@ try {
 
     // Stream each photo from R2 into the ZIP
     $filesAdded = 0;
+    $usedNames = [];
+    $missing = [];
     foreach ($photos as $photo) {
+        set_time_limit(180); // The limit is per photo, so a large collection is not cut off
         $objectKey = $photo['storagePath'];
+
+        // Two photos can have the same name; "IMG.jpg" and "img.jpg" clash on Windows too
+        $original = str_replace(['/', '\\'], '_', $photo['filename']);
+        $dot = strrpos($original, '.');
+        $base = $dot ? substr($original, 0, $dot) : $original;
+        $extension = $dot ? substr($original, $dot) : '';
+        $name = $original;
+        for ($n = 2; isset($usedNames[mb_strtolower($name)]); $n++) {
+            $name = "{$base} ({$n}){$extension}";
+        }
+        $usedNames[mb_strtolower($name)] = true;
+
         if (empty($objectKey)) {
             error_log("ZIP download: Empty storagePath for photo {$photo['id']}, skipping");
+            $missing[] = $name;
             continue;
         }
 
         try {
             $stream = r2GetStream($objectKey);
             $zip->addFileFromStream(
-                fileName: $photo['filename'],
+                fileName: $name,
                 stream: $stream->detach()
             );
             $filesAdded++;
         } catch (\Exception $e) {
             error_log("ZIP download: Failed to add {$photo['filename']} (key: {$objectKey}): " . $e->getMessage());
+            $missing[] = $name;
             // Continue adding remaining files
         }
+    }
+
+    // Tell the client, because the ZIP itself opens without any error
+    if ($missing) {
+        $zip->addFile(
+            fileName: 'MISSING-PHOTOS.txt',
+            data: "These photos could not be added. Please ask your photographer for them.\r\n\r\n"
+                . implode("\r\n", $missing) . "\r\n"
+        );
     }
 
     error_log("ZIP download complete for collection {$collectionId}: {$filesAdded} files added");

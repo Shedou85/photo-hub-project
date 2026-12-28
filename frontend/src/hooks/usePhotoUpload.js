@@ -99,6 +99,9 @@ export function usePhotoUpload(id, collection, setCollection) {
             if (data?.error === 'PHOTO_LIMIT_REACHED') {
               toast.error(t('plans.limitReachedPhotos') + ' ' + t('plans.upgradeHint'));
             }
+            if (data?.error === 'ACCOUNT_PHOTO_LIMIT_REACHED') {
+              toast.error(t('collection.accountPhotoLimit', { limit: data.limit }), { id: 'account-photo-limit' });
+            }
             setUploadStates((prev) => ({ ...prev, [key]: "error" }));
             setUploadProgress((prev) => ({ ...prev, completed: prev.completed + 1 }));
           }
@@ -194,9 +197,12 @@ export function usePhotoUpload(id, collection, setCollection) {
         const formData = new FormData();
         formData.append("file", file);
         try {
-          const { error, status } = await api.post(`/collections/${id}/edited`, formData);
+          const { data, error, status } = await api.post(`/collections/${id}/edited`, formData);
           const ok = !error && status >= 200 && status < 300;
           if (ok) successCount++;
+          if (data?.error === 'ACCOUNT_PHOTO_LIMIT_REACHED') {
+            toast.error(t('collection.accountPhotoLimit', { limit: data.limit }), { id: 'account-photo-limit' });
+          }
           setEditedUploadStates((prev) => ({
             ...prev,
             [key]: ok ? "done" : "error",

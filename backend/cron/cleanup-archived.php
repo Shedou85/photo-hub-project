@@ -13,9 +13,21 @@
  * Cron:   0 4 * * * php /path/to/backend/cron/cleanup-archived.php
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+require_once __DIR__ . '/../helpers/access-mode.php';
+
+if (UNLIMITED_ACCESS) {
+    echo "[cleanup-archived] Skipped: nothing is archived or deleted in free mode.\n";
+    exit(0);
+}
+
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../db.php';
-require_once __DIR__ . '/../helpers/r2.php';
+require_once __DIR__ . '/../helpers/storage-cleanup.php';
 
 // Autoload Composer dependencies (needed for R2 SDK)
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -46,41 +58,7 @@ try {
 
     foreach ($collections as $col) {
         $collectionId = $col['id'];
-        $filesDeleted = 0;
-
-        // Collect all R2 keys for batch deletion (edited photos only — originals already cleaned)
-        $r2Keys = [];
-
-        $editedStmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM `EditedPhoto` WHERE collectionId = ?");
-        $editedStmt->execute([$collectionId]);
-        foreach ($editedStmt->fetchAll(PDO::FETCH_ASSOC) as $edited) {
-            if (!empty($edited['storagePath'])) $r2Keys[] = $edited['storagePath'];
-            if (!empty($edited['thumbnailPath'])) $r2Keys[] = $edited['thumbnailPath'];
-            $r2Keys[] = portfolioPreviewKey($collectionId, $edited['id']);
-        }
-
-        // Also check for any remaining Photo files (edge case: originals cleanup didn't run)
-        $photoStmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM `Photo` WHERE collectionId = ?");
-        $photoStmt->execute([$collectionId]);
-        foreach ($photoStmt->fetchAll(PDO::FETCH_ASSOC) as $photo) {
-            if (!empty($photo['storagePath'])) $r2Keys[] = $photo['storagePath'];
-            if (!empty($photo['thumbnailPath'])) $r2Keys[] = $photo['thumbnailPath'];
-            $r2Keys[] = 'collections/' . $collectionId . '/watermarked/' . $photo['id'] . '_wm.jpg';
-            $r2Keys[] = 'collections/' . $collectionId . '/watermarked/' . $photo['id'] . '_wm_full.jpg';
-        }
-
-        $filesDeleted = count($r2Keys);
-
-        // Batch delete all R2 objects
-        if (!empty($r2Keys)) {
-            r2DeleteBatch($r2Keys);
-        }
-
-        // Clear coverPhotoId to avoid circular FK constraint during cascade delete
-        $pdo->prepare("UPDATE `Collection` SET coverPhotoId = NULL WHERE id = ?")->execute([$collectionId]);
-
-        // Delete Collection row (CASCADE deletes Photo, EditedPhoto, Selection, Download, PromotionalPhoto)
-        $pdo->prepare("DELETE FROM `Collection` WHERE id = ?")->execute([$collectionId]);
+        $filesDeleted = deleteCollectionWithFiles($pdo, $collectionId);
 
         $totalDeleted++;
         $totalFilesDeleted += $filesDeleted;

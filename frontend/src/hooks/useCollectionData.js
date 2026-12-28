@@ -99,7 +99,7 @@ export function useCollectionData(id) {
     } else {
       // Rollback on failure
       setCollection(previousCollection);
-      toast.error(t('collection.saveError'));
+      toast.error(t(fetchError === 'CLIENT_EMAIL_INVALID' ? 'collection.clientEmailInvalid' : 'collection.saveError'));
       return false;
     }
   }, [id, t]);

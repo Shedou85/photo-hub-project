@@ -21,12 +21,6 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
 
   const set = (field) => (fieldValue) => onChange({ ...value, [field]: fieldValue });
 
-  // The logo endpoints answer without brandingSettings
-  const applyUser = useCallback(
-    (updated) => onUserChange({ ...updated, brandingSettings: user.brandingSettings }),
-    [onUserChange, user.brandingSettings]
-  );
-
   const handleLogoUpload = useCallback(async (file) => {
     if (!file) return;
     setLogoUploading(true);
@@ -36,7 +30,7 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
     const uploadPromise = api.post('/profile/branding/logo', formData)
       .then(({ data, error }) => {
         if (error) throw new Error(error);
-        if (data?.user) applyUser(data.user);
+        if (data?.user) onUserChange(data.user);
       })
       .finally(() => setLogoUploading(false));
 
@@ -45,7 +39,7 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
       success: t('profile.branding.logoUploaded'),
       error: (err) => `${t('profile.branding.logoUploadFailed')}: ${err.message}`,
     });
-  }, [applyUser, t]);
+  }, [onUserChange, t]);
 
   const handleLogoDrop = useCallback((e) => {
     e.preventDefault();
@@ -58,7 +52,7 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
     const deletePromise = api.delete('/profile/branding/logo')
       .then(({ data, error }) => {
         if (error) throw new Error(error);
-        if (data?.user) applyUser(data.user);
+        if (data?.user) onUserChange(data.user);
       });
 
     toast.promise(deletePromise, {
@@ -66,7 +60,7 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
       success: t('profile.branding.logoDeleted'),
       error: (err) => `${t('profile.branding.logoDeleteFailed')}: ${err.message}`,
     });
-  }, [applyUser, t]);
+  }, [onUserChange, t]);
 
   const fontOptions = [
     { id: 'sans', name: t('profile.branding.fontModern') },

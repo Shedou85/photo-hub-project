@@ -8,8 +8,8 @@ import SEO from '../components/SEO';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import Accordion from '../components/Accordion';
 import AppDemo from '../components/AppDemo';
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
-const UNLIMITED_ACCESS = true;
 
 const CHECK_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0 mt-0.5">

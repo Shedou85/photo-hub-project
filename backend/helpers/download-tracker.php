@@ -84,3 +84,38 @@ function trackDownload($pdo, $collectionId, $downloadType, $photoId = null) {
         return false;
     }
 }
+
+/**
+ * Move a collection to DOWNLOADED after the client's first download and tell the photographer.
+ * Safe to call twice at once: only the first call changes anything.
+ */
+function markCollectionDownloaded(PDO $pdo, string $collectionId): void {
+    $autoArchiveAt = null;
+    if (!UNLIMITED_ACCESS) {
+        $planStmt = $pdo->prepare("SELECT u.plan FROM `User` u JOIN `Collection` c ON c.userId = u.id WHERE c.id = ? LIMIT 1");
+        $planStmt->execute([$collectionId]);
+        $days = match ($planStmt->fetchColumn()) {
+            'FREE_TRIAL' => 7,
+            'STANDARD'   => 30,
+            default      => null, // PRO: no auto-archive
+        };
+        $autoArchiveAt = $days !== null ? date('Y-m-d H:i:s', strtotime("+{$days} days")) : null;
+    }
+
+    $stmt = $pdo->prepare("
+        UPDATE `Collection`
+        SET status = 'DOWNLOADED', updatedAt = NOW(3), autoArchiveAt = ?
+        WHERE id = ? AND status = 'DELIVERED'
+    ");
+    $stmt->execute([$autoArchiveAt, $collectionId]);
+    if ($stmt->rowCount() === 0) {
+        return;
+    }
+
+    try {
+        require_once __DIR__ . '/mailer.php';
+        sendDownloadNotification($pdo, $collectionId);
+    } catch (\Throwable $e) {
+        error_log('Download notification failed: ' . $e->getMessage());
+    }
+}

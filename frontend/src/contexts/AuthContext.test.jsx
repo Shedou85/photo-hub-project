@@ -8,6 +8,7 @@ vi.mock('../lib/api', () => ({
         post: vi.fn(),
     },
     resetCsrfToken: vi.fn(),
+    setOnUnauthorized: vi.fn(),
 }));
 
 import { api, resetCsrfToken } from '../lib/api';
@@ -35,7 +36,7 @@ describe('AuthContext', () => {
 
       await waitFor(() => expect(result.current.loading).toBe(false));
 
-      expect(result.current.user).toEqual(mockUser);
+      expect(result.current.user).toMatchObject(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
     });
 
@@ -72,7 +73,7 @@ describe('AuthContext', () => {
       const mockUser = { id: 'user123', email: 'test@example.com' };
       act(() => { result.current.login(mockUser); });
 
-      expect(result.current.user).toEqual(mockUser);
+      expect(result.current.user).toMatchObject(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
     });
 

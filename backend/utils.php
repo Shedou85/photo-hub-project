@@ -29,6 +29,14 @@ function parseRouteParts() {
 }
 
 /**
+ * Decode User.brandingSettings for a JSON answer.
+ */
+function decodeBrandingSettings(?string $json): ?array {
+    $settings = $json ? json_decode($json, true) : null;
+    return is_array($settings) ? $settings : null;
+}
+
+/**
  * Validate that an ID string contains only alphanumeric characters (safe for file paths).
  *
  * @param string $id The ID to validate
@@ -341,9 +349,11 @@ function handleFileUpload($file, $collectionId, $subdirectory = '') {
     $newId = generateCuid();
     $tmpPath = $file['tmp_name'];
 
-    // Build R2 object key
+    // Build R2 object key. The bucket is public and clients see the photo ID, so the
+    // name must not be made from it: anybody could then guess the original's address.
     $subPath = $subdirectory ? "/{$subdirectory}" : '';
-    $objectKey = "collections/{$collectionId}{$subPath}/{$newId}.{$ext}";
+    $name = bin2hex(random_bytes(16));
+    $objectKey = "collections/{$collectionId}{$subPath}/{$name}.{$ext}";
 
     // Upload original to R2
     try {
@@ -363,7 +373,7 @@ function handleFileUpload($file, $collectionId, $subdirectory = '') {
         // Build the LQIP from the thumbnail so the original is decoded only once
         $lqip = generateLqip($tmpThumbPath, 'image/jpeg');
         $thumbSubPath = $subdirectory ? "/{$subdirectory}/thumbs" : '/thumbs';
-        $thumbObjectKey = "collections/{$collectionId}{$thumbSubPath}/{$newId}_thumb.jpg";
+        $thumbObjectKey = "collections/{$collectionId}{$thumbSubPath}/{$name}_thumb.jpg";
         try {
             r2Upload($tmpThumbPath, $thumbObjectKey, 'image/jpeg');
             $thumbnailKey = $thumbObjectKey;

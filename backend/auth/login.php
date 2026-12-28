@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/rate-limiter.php';
+require_once __DIR__ . '/../helpers/session.php';
 
 header('Content-Type: application/json');
 session_start();
@@ -26,9 +27,10 @@ if (!checkRateLimit('login:' . $clientIp, 5, 900)) {
     exit;
 }
 
-// Rate limit: 10 attempts per 30 minutes per email address
+// Rate limit: 50 failed attempts per 30 minutes per email address, from all addresses together.
+// One IP cannot reach it because of the limit above, so nobody can lock another person out alone.
 if ($email) {
-    if (!checkRateLimit('login:email:' . strtolower($email), 10, 1800)) {
+    if (isRateLimited('login:email:' . strtolower($email), 50, 1800)) {
         http_response_code(429);
         echo json_encode(["error" => "Too many login attempts for this email. Please try again later."]);
         exit;
@@ -45,7 +47,7 @@ try {
     $pdo = getDbConnection();
 
     $stmt = $pdo->prepare("
-        SELECT id, email, emailVerified, password, role, status, name, createdAt, bio, plan, subscriptionStatus, trialEndsAt, planDowngradedAt, collectionsCreatedCount, brandingLogoUrl, brandingColor
+        SELECT id, email, emailVerified, password, role, status, name, createdAt, bio, plan, subscriptionStatus, trialEndsAt, planDowngradedAt, collectionsCreatedCount, brandingLogoUrl, brandingColor, brandingSettings
         FROM `User`
         WHERE email = ?
         LIMIT 1
@@ -54,10 +56,10 @@ try {
 
     $user = $stmt->fetch();
 
-    if (!$user || !password_verify($password, $user['password'])) {
-        // Record additional attempt for email rate limiting on failed login
+    if (!$user || !password_verify($password, (string) $user['password'])) {
+        // Only failed attempts count for the email limit
         if ($email) {
-            checkRateLimit('login:email:' . strtolower($email), 10, 1800);
+            checkRateLimit('login:email:' . strtolower($email), 50, 1800);
         }
         http_response_code(401);
         echo json_encode(["error" => "Invalid credentials"]);
@@ -103,6 +105,7 @@ try {
     unset($_SESSION['csrf_token']);
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['role'] = $user['role'];
+    $_SESSION['password_fp'] = passwordFingerprint($user['password']);
     $_SESSION['last_activity'] = time();
     $_SESSION['user_agent'] = $_SERVER['HTTP_USER_AGENT'] ?? '';
 
@@ -127,7 +130,9 @@ try {
             "collectionsCreatedCount" => (int)$user['collectionsCreatedCount'],
             "emailVerified" => (bool)$user['emailVerified'],
             "brandingLogoUrl" => $user['brandingLogoUrl'] ?? null,
-            "brandingColor" => $user['brandingColor'] ?? null
+            "brandingColor" => $user['brandingColor'] ?? null,
+            "brandingSettings" => decodeBrandingSettings($user['brandingSettings']),
+            "hasPassword" => $user['password'] !== null
         ]
     ]);
 

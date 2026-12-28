@@ -5,9 +5,8 @@ import PageHeader from '../components/PageHeader';
 import SEO from '../components/SEO';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
-// UNLIMITED_ACCESS: kai true — plan kortelės slepiamos, rodomas nemokamo prieigos pranešimas.
-const UNLIMITED_ACCESS = true;
 
 const CheckIcon = () => (
   <svg

@@ -7,8 +7,9 @@ import PageHeader from "../components/PageHeader";
 import SEO from "../components/SEO";
 import ActivityStats from "../components/ActivityStats";
 import SecurityModal from "../components/settings/SecurityModal";
+import DeleteAccountModal from "../components/settings/DeleteAccountModal";
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
-const UNLIMITED_ACCESS = true;
 
 // --- Helper: derive initials from a display name ---
 function getInitials(name) {
@@ -83,7 +84,7 @@ function SettingsGridCard({ icon, title, subtitle, buttonLabel, accentBorder, to
 // ProfilePage
 // ============================================================
 function ProfilePage() {
-  const { user, login } = useAuth();
+  const { user, login, logout } = useAuth();
   const { t } = useTranslation();
 
   const [resending, setResending] = useState(false);
@@ -225,7 +226,24 @@ function ProfilePage() {
         />
       </div>
 
+      {/* ── Delete account (admins are blocked by the server) ── */}
+      {user.role !== 'ADMIN' && (
+        <div className="mt-8 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <p className="m-0 text-sm text-white/60">{t('deleteAccount.hint')}</p>
+          <button
+            type="button"
+            onClick={() => setActiveModal('delete')}
+            className="px-4 py-2 min-h-[44px] text-sm rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 transition-colors"
+          >
+            {t('deleteAccount.title')}
+          </button>
+        </div>
+      )}
+
       {/* ── Modals ── */}
+      {activeModal === 'delete' && (
+        <DeleteAccountModal user={user} onClose={() => setActiveModal(null)} onDeleted={logout} />
+      )}
       {activeModal === 'security' && (
         <SecurityModal
           user={user}

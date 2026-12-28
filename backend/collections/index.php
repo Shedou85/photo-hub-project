@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
+require_once __DIR__ . '/../helpers/account-limits.php';
 
 header('Content-Type: application/json');
 
@@ -130,7 +131,7 @@ try {
 
         $name = $data['name'] ?? null;
         $clientName = $data['clientName'] ?? null;
-        $clientEmail = $data['clientEmail'] ?? null;
+        $clientEmail = readClientEmail($data['clientEmail'] ?? null);
         // A finished collection for the public profile: no client, no selection step
         $isPortfolioOnly = ($data['isPortfolioOnly'] ?? false) === true;
         $status = $isPortfolioOnly ? 'DELIVERED' : 'DRAFT';
@@ -138,6 +139,12 @@ try {
         if (empty($name)) {
             http_response_code(400);
             echo json_encode(["error" => "Collection name is required."]);
+            exit;
+        }
+
+        if ($clientEmail === false) {
+            http_response_code(400);
+            echo json_encode(["error" => "CLIENT_EMAIL_INVALID"]);
             exit;
         }
 

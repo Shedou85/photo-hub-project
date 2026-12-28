@@ -87,6 +87,26 @@ function r2Upload(string $localFilePath, string $objectKey, string $contentType)
 }
 
 /**
+ * Copies an object inside the bucket.
+ *
+ * @throws \RuntimeException  On failure.
+ */
+function r2Copy(string $fromKey, string $toKey): void
+{
+    $bucket = getR2Config()['bucket'];
+
+    try {
+        getR2Client()->copyObject([
+            'Bucket'     => $bucket,
+            'Key'        => $toKey,
+            'CopySource' => $bucket . '/' . implode('/', array_map('rawurlencode', explode('/', $fromKey))),
+        ]);
+    } catch (\Throwable $e) {
+        throw new \RuntimeException('R2 copy failed: ' . $e->getMessage(), 0, $e);
+    }
+}
+
+/**
  * Deletes an object from R2.
  *
  * @param  string $objectKey  Key of the object to delete.

@@ -14,6 +14,18 @@
  * Cron:   0 * * * * php /path/to/backend/cron/auto-archive.php
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+require_once __DIR__ . '/../helpers/access-mode.php';
+
+if (UNLIMITED_ACCESS) {
+    echo "[auto-archive] Skipped: nothing is archived or deleted in free mode.\n";
+    exit(0);
+}
+
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../db.php';
 

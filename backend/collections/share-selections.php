@@ -27,7 +27,7 @@ try {
 
     // Query collection by shareId to get id and status
     $stmt = $pdo->prepare("
-        SELECT id, status, password, selectionLimit
+        SELECT id, status, password, selectionLimit, expiresAt
         FROM `Collection`
         WHERE shareId = ?
         LIMIT 1
@@ -38,6 +38,13 @@ try {
     if (!$collection) {
         http_response_code(404);
         echo json_encode(['error' => 'Collection not found.']);
+        exit;
+    }
+
+    // Check collection expiration
+    if (!empty($collection['expiresAt']) && strtotime($collection['expiresAt']) < time()) {
+        http_response_code(410);
+        echo json_encode(['error' => 'This collection has expired.']);
         exit;
     }
 

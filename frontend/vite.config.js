@@ -3,11 +3,12 @@ import react from '@vitejs/plugin-react'
 import { visualizer } from 'rollup-plugin-visualizer'
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    visualizer({
-      filename: 'dist/stats.html',
+    // Bundle report for `npm run build:analyze`. Outside dist, because dist is published.
+    mode === 'analyze' && visualizer({
+      filename: 'bundle-stats.html',
       gzipSize: true,
       brotliSize: true,
       open: false,
@@ -36,4 +37,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

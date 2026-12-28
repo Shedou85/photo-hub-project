@@ -5,6 +5,8 @@ header('Content-Type: application/json');
 
 session_start();
 
+require_once __DIR__ . '/../helpers/session.php';
+
 $config = require __DIR__ . '/../config.php';
 
 try {
@@ -50,7 +52,7 @@ try {
     if ($account) {
         // Account found — fetch the associated User
         $stmt = $pdo->prepare(
-            "SELECT id, email, name, role, plan, status, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor
+            "SELECT id, email, name, role, plan, status, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor, brandingSettings, password
              FROM `User` WHERE id=? LIMIT 1"
         );
         $stmt->execute([$account['userId']]);
@@ -58,7 +60,7 @@ try {
     } else {
         // No Account found — check if a User with this email already exists
         $stmt = $pdo->prepare(
-            "SELECT id, email, name, role, plan, status, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor
+            "SELECT id, email, name, role, plan, status, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor, brandingSettings, password
              FROM `User` WHERE email=? LIMIT 1"
         );
         $stmt->execute([$email]);
@@ -93,7 +95,7 @@ try {
 
                 // Fetch the newly created User
                 $stmt = $pdo->prepare(
-                    "SELECT id, email, name, role, plan, status, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor
+                    "SELECT id, email, name, role, plan, status, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor, brandingSettings, password
                      FROM `User` WHERE id=? LIMIT 1"
                 );
                 $stmt->execute([$userId]);
@@ -103,6 +105,17 @@ try {
                 throw $txEx;
             }
         }
+    }
+
+    // Somebody else could have registered with this address and set a password. Google has now
+    // proved who owns it, so the unconfirmed password must not work any more.
+    if ($user && !$user['emailVerified'] && strcasecmp($user['email'], $email) === 0) {
+        $pdo->prepare(
+            "UPDATE `User` SET emailVerified = 1, password = NULL, emailVerificationToken = NULL, emailVerificationTokenExpires = NULL,
+                    passwordResetToken = NULL, passwordResetExpires = NULL, updatedAt = NOW(3) WHERE id = ?"
+        )->execute([$user['id']]);
+        $user['emailVerified'] = 1;
+        $user['password'] = null;
     }
 
     if (!$user || ($user['status'] ?? '') !== 'ACTIVE') {
@@ -136,6 +149,7 @@ try {
     unset($_SESSION['csrf_token']);
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['role']    = $user['role'];
+    $_SESSION['password_fp'] = passwordFingerprint($user['password']);
     $_SESSION['last_activity'] = time();
     $_SESSION['user_agent'] = $_SERVER['HTTP_USER_AGENT'] ?? '';
 
@@ -156,6 +170,8 @@ try {
             'emailVerified'          => (bool)$user['emailVerified'],
             'brandingLogoUrl'        => $user['brandingLogoUrl'] ?? null,
             'brandingColor'          => $user['brandingColor'] ?? null,
+            'brandingSettings'       => decodeBrandingSettings($user['brandingSettings']),
+            'hasPassword'            => $user['password'] !== null,
         ],
     ]);
 } catch (Throwable $e) {

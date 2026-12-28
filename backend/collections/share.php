@@ -203,8 +203,9 @@ if ($requestMethod === 'PATCH') {
         // Expose PRO features flag for label system
         $collection['proFeatures'] = UNLIMITED_ACCESS || ($ownerPlan === 'PRO');
 
-        // Determine if watermarks should be applied (PRO plan + SELECTING status)
-        $isWatermarked = (UNLIMITED_ACCESS || $ownerPlan === 'PRO') && $collection['status'] === 'SELECTING';
+        // This page only ever shows unedited originals, so they stay watermarked after the
+        // selection too. Finished photos are on the delivery page.
+        $isWatermarked = UNLIMITED_ACCESS || $ownerPlan === 'PRO';
         $collection['watermarked'] = $isWatermarked;
 
         // Add branding data for PRO users
@@ -225,12 +226,14 @@ if ($requestMethod === 'PATCH') {
         $stmt->execute([$collection['id']]);
         $photos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Attach watermarked thumbnail paths if applicable
+        // Attach watermarked thumbnail paths if applicable. The bucket is public, so the
+        // paths of the clean files must not reach the client.
         if ($isWatermarked) {
             foreach ($photos as &$photo) {
                 if (!empty($photo['thumbnailPath'])) {
                     $photo['watermarkedThumbnailPath'] = 'collections/' . $collection['id'] . '/watermarked/' . $photo['id'] . '_wm.jpg';
                 }
+                unset($photo['storagePath'], $photo['thumbnailPath']);
             }
             unset($photo); // Break the reference
         }

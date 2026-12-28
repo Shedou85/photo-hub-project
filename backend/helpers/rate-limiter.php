@@ -36,6 +36,16 @@ function checkRateLimit(string $key, int $maxAttempts = 5, int $windowSeconds = 
 }
 
 /**
+ * Whether the limit is already reached, without recording an attempt.
+ */
+function isRateLimited(string $key, int $maxAttempts, int $windowSeconds): bool {
+    $raw = @file_get_contents(sys_get_temp_dir() . '/photohub_ratelimit/' . md5($key) . '.json');
+    $data = $raw ? json_decode($raw, true) : [];
+    $since = time() - $windowSeconds;
+    return is_array($data) && count(array_filter($data, fn($ts) => $ts > $since)) >= $maxAttempts;
+}
+
+/**
  * Clear rate limit entries for a given key (e.g., after successful login)
  */
 function clearRateLimit(string $key): void {

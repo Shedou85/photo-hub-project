@@ -6,6 +6,7 @@ import { useAuth } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import ResponsiveLayout from './layouts/ResponsiveLayout';
+import PublicOrAppLayout from './layouts/PublicOrAppLayout';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import SessionExpiredModal from './components/SessionExpiredModal';
@@ -104,13 +105,16 @@ function App() {
       <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/terms" element={<TermsPage />} />
 
+      <Route element={<PublicOrAppLayout />}>
+        <Route path="/faq" element={<FaqPage />} />
+      </Route>
+
       <Route element={<ProtectedRoute><ResponsiveLayout /></ProtectedRoute>}>
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/public-profile" element={<PublicProfileSettingsPage />} />
         <Route path="/collections" element={<CollectionsListPage />} />
         <Route path="/collection/:id" element={<CollectionDetailsPage />} />
         <Route path="/payments" element={<PaymentsPage />} />
-        <Route path="/faq" element={<FaqPage />} />
       </Route>
 
       <Route path="/admin" element={<AdminRoute><ResponsiveLayout /></AdminRoute>}>

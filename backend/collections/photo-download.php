@@ -34,9 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     exit;
 }
 
-// Rate limit: 60 individual photo downloads per 15 minutes per IP
+// Rate limit: 300 individual photo downloads per 15 minutes per IP
 $clientIp = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-if (!checkRateLimit('photo_dl:' . $clientIp, 60, 900)) {
+if (!checkRateLimit('photo_dl:' . $clientIp, 300, 900)) {
     http_response_code(429);
     echo json_encode(['error' => 'Too many download requests. Please try again later.']);
     exit;
@@ -130,44 +130,11 @@ try {
 
     // Transition to DOWNLOADED status on first download (idempotent)
     if ($collection['status'] === 'DELIVERED') {
-        // Determine auto-archive delay based on user's plan
-        $planStmt = $pdo->prepare("SELECT u.plan FROM `User` u JOIN `Collection` c ON c.userId = u.id WHERE c.id = ? LIMIT 1");
-        $planStmt->execute([$collectionId]);
-        $userPlan = $planStmt->fetchColumn();
-
-        $autoArchiveDays = match ($userPlan) {
-            'FREE_TRIAL' => 7,
-            'STANDARD'   => 30,
-            default       => null, // PRO: no auto-archive
-        };
-
-        if ($autoArchiveDays !== null) {
-            $autoArchiveAt = date('Y-m-d H:i:s', strtotime("+{$autoArchiveDays} days"));
-            $updateStmt = $pdo->prepare("
-                UPDATE Collection
-                SET status = 'DOWNLOADED', updatedAt = NOW(3), autoArchiveAt = ?
-                WHERE id = ? AND status = 'DELIVERED'
-            ");
-            $updateStmt->execute([$autoArchiveAt, $collectionId]);
-        } else {
-            $updateStmt = $pdo->prepare("
-                UPDATE Collection
-                SET status = 'DOWNLOADED', updatedAt = NOW(3)
-                WHERE id = ? AND status = 'DELIVERED'
-            ");
-            $updateStmt->execute([$collectionId]);
-        }
-
-        if ($updateStmt->rowCount() > 0) {
-            error_log("Collection {$collectionId} transitioned to DOWNLOADED status via individual download");
-            try {
-                require_once __DIR__ . '/../helpers/mailer.php';
-                sendDownloadNotification($pdo, $collectionId);
-            } catch (\Throwable $e) {
-                error_log('[photo-download] Notification failed: ' . $e->getMessage());
-            }
-        }
+        markCollectionDownloaded($pdo, $collectionId);
     }
+
+    // The session is not needed any more. Keeping it open would block this visitor's other requests.
+    session_write_close();
 
     // --- POINT OF NO RETURN: Headers will be sent ---
 

@@ -33,6 +33,17 @@
   Header set Access-Control-Allow-Methods "GET, POST, OPTIONS"
 </IfModule>
 
+# Security headers. The policy limits framing, plugins and <base>; scripts are not restricted,
+# because Google sign-in, analytics and Cloudflare add their own.
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+</IfModule>
+
 # Caching: index.html is always revalidated, so a new release shows at once.
 # Vite puts a content hash in every /assets/ file name, so those never go stale.
 <IfModule mod_headers.c>

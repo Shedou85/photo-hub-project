@@ -19,6 +19,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (UNLIMITED_ACCESS) {
+    http_response_code(409);
+    echo json_encode(['error' => 'Nothing is deleted automatically in free mode']);
+    exit;
+}
+
 try {
     $pdo = getDbConnection();
 

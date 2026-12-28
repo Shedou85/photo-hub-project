@@ -5,6 +5,7 @@ header('Content-Type: application/json');
 
 require_once __DIR__ . '/../admin/auth-check.php';
 require_once __DIR__ . '/../helpers/audit-logger.php';
+require_once __DIR__ . '/../helpers/storage-cleanup.php';
 
 // Parse target user ID from the URI: /admin/users/{id}
 $uriParts    = explode('/', ltrim($requestUri, '/'));
@@ -299,9 +300,9 @@ try {
             $targetUser['email']
         );
 
-        // Perform deletion — CASCADE constraints handle Collections, Photos, etc.
-        $deleteStmt = $pdo->prepare("DELETE FROM `User` WHERE id = ?");
-        $deleteStmt->execute([$targetUserId]);
+        // CASCADE constraints handle Collections, Photos, etc.; the helper also deletes the files
+        set_time_limit(300);
+        deleteUserWithFiles($pdo, $targetUserId);
 
         echo json_encode(['status' => 'OK']);
         exit;
@@ -353,19 +354,19 @@ try {
             $params = array_merge([date('Y-m-d H:i:s.v')], $safeIds);
             $stmt->execute($params);
             $updatedCount = $stmt->rowCount();
-            logAuditAction($pdo, $currentUserId, 'BULK_USER_SUSPENDED', 'USER', implode(',', $safeIds), ['action' => 'suspend', 'count' => $updatedCount]);
+            logAuditAction($pdo, $currentUserId, 'BULK_USER_SUSPENDED', 'USER', 'bulk', ['userIds' => $safeIds, 'action' => 'suspend', 'count' => $updatedCount]);
         } elseif ($action === 'activate') {
             $stmt = $pdo->prepare("UPDATE `User` SET status = 'ACTIVE', updatedAt = ? WHERE id IN ($placeholders)");
             $params = array_merge([date('Y-m-d H:i:s.v')], $safeIds);
             $stmt->execute($params);
             $updatedCount = $stmt->rowCount();
-            logAuditAction($pdo, $currentUserId, 'BULK_USER_ACTIVATED', 'USER', implode(',', $safeIds), ['action' => 'activate', 'count' => $updatedCount]);
+            logAuditAction($pdo, $currentUserId, 'BULK_USER_ACTIVATED', 'USER', 'bulk', ['userIds' => $safeIds, 'action' => 'activate', 'count' => $updatedCount]);
         } elseif ($action === 'plan') {
             $stmt = $pdo->prepare("UPDATE `User` SET plan = ?, updatedAt = ? WHERE id IN ($placeholders)");
             $params = array_merge([$value, date('Y-m-d H:i:s.v')], $safeIds);
             $stmt->execute($params);
             $updatedCount = $stmt->rowCount();
-            logAuditAction($pdo, $currentUserId, 'BULK_PLAN_CHANGED', 'USER', implode(',', $safeIds), ['action' => 'plan', 'value' => $value, 'count' => $updatedCount]);
+            logAuditAction($pdo, $currentUserId, 'BULK_PLAN_CHANGED', 'USER', 'bulk', ['userIds' => $safeIds, 'action' => 'plan', 'value' => $value, 'count' => $updatedCount]);
         }
 
         echo json_encode(['status' => 'OK', 'updated' => $updatedCount]);

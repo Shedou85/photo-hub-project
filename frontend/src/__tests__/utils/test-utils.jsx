@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter } from 'react-router-dom';
+import { HelmetProvider } from 'react-helmet-async';
 import i18n from '../mocks/i18n';
 
 /**
@@ -20,9 +21,11 @@ function customRender(ui, options = {}) {
 
   return render(
     <I18nextProvider i18n={i18n}>
-      <BrowserRouter>
-        {ui}
-      </BrowserRouter>
+      <HelmetProvider>
+        <BrowserRouter>
+          {ui}
+        </BrowserRouter>
+      </HelmetProvider>
     </I18nextProvider>,
     renderOptions
   );

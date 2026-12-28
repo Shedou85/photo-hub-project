@@ -16,7 +16,7 @@ try {
 
     $stmt = $pdo->prepare("
         SELECT id, name, email, bio, createdAt, plan, role, subscriptionStatus, trialEndsAt, planDowngradedAt, subscriptionEndsAt, stripeCustomerId, collectionsCreatedCount, emailVerified,
-               brandingLogoUrl, brandingColor,
+               brandingLogoUrl, brandingColor, brandingSettings,
                (password IS NOT NULL) AS hasPassword
         FROM `User`
         WHERE id = ?
@@ -33,6 +33,7 @@ try {
     }
 
     $user['hasPassword'] = (bool) $user['hasPassword'];
+    $user['brandingSettings'] = decodeBrandingSettings($user['brandingSettings']);
 
     // Auto-downgrade expired trial users (skip admins)
     if (!UNLIMITED_ACCESS && $user && $user['plan'] === 'FREE_TRIAL' && $user['role'] !== 'ADMIN') {

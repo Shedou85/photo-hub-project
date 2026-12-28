@@ -5,6 +5,12 @@ DirectorySlash Off
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+
+  # index.php is the only file that may be opened from the web. Everything else in this
+  # folder (cron jobs, migrations, vendor, logs, old uploads) answers 404.
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule !^index\.php$ - [R=404,L]
+
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteRule ^(.*)$ index.php [QSA,L]
 </IfModule>

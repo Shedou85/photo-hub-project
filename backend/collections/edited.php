@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/session.php';
+require_once __DIR__ . '/../helpers/account-limits.php';
 
 header('Content-Type: application/json');
 
@@ -64,6 +65,8 @@ try {
             echo json_encode(["error" => "No file uploaded."]);
             exit;
         }
+
+        requireAccountPhotoRoom($pdo, $collectionId);
 
         $result = handleFileUpload($_FILES['file'], $collectionId, 'edited');
         if (!$result['ok']) {

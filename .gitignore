@@ -53,3 +53,7 @@ backend/create-test-delivery.php
 frontend/playwright-report/
 frontend/test-results/
 frontend/e2e/__screenshots__/
+
+# Bundle report and audit reports (the repository is public)
+frontend/bundle-stats.html
+PROJEKTO-ATASKAITA-*.txt

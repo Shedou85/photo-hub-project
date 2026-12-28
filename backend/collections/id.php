@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/session.php';
-require_once __DIR__ . '/../helpers/r2.php';
+require_once __DIR__ . '/../helpers/account-limits.php';
+require_once __DIR__ . '/../helpers/storage-cleanup.php';
 require_once __DIR__ . '/../helpers/watermark.php';
 
 header('Content-Type: application/json');
@@ -92,6 +93,15 @@ try {
         $validStatuses = ['DRAFT', 'SELECTING', 'REVIEWING', 'DELIVERED', 'ARCHIVED'];
         $allowed = ['name', 'clientName', 'clientEmail', 'expiresAt', 'allowPromotionalUse', 'sourceFolder', 'lightroomPath'];
 
+        if (array_key_exists('clientEmail', $data)) {
+            $data['clientEmail'] = readClientEmail($data['clientEmail']);
+            if ($data['clientEmail'] === false) {
+                http_response_code(400);
+                echo json_encode(["error" => "CLIENT_EMAIL_INVALID"]);
+                exit;
+            }
+        }
+
         $setParts = [];
         $params = [];
 
@@ -142,10 +152,11 @@ try {
                     $params[] = $deliveryToken;
                 }
 
-                // Schedule originals cleanup in 7 days
-                $cleanupAt = date('Y-m-d H:i:s', strtotime('+7 days'));
-                $setParts[] = "`originalsCleanupAt` = ?";
-                $params[] = $cleanupAt;
+                // Schedule originals cleanup in 7 days (nothing is deleted in free mode)
+                if (!UNLIMITED_ACCESS) {
+                    $setParts[] = "`originalsCleanupAt` = ?";
+                    $params[] = date('Y-m-d H:i:s', strtotime('+7 days'));
+                }
 
                 // Clear cover so collections list falls back to edited photo thumbnail
                 $setParts[] = "`coverPhotoId` = NULL";
@@ -158,7 +169,7 @@ try {
                 $currentUser = $userStmt->fetch(PDO::FETCH_ASSOC);
 
                 // STANDARD users: max 50 archived collections
-                if ($currentUser && $currentUser['plan'] === 'STANDARD') {
+                if (!UNLIMITED_ACCESS && $currentUser && $currentUser['plan'] === 'STANDARD') {
                     $archCountStmt = $pdo->prepare("SELECT COUNT(*) FROM `Collection` WHERE userId = ? AND status = 'ARCHIVED'");
                     $archCountStmt->execute([$userId]);
                     if ((int)$archCountStmt->fetchColumn() >= 50) {
@@ -176,7 +187,7 @@ try {
                 $setParts[] = "`autoArchiveAt` = NULL";
 
                 // FREE_TRIAL users: set deleteAt = 14 days from now
-                if ($currentUser && $currentUser['plan'] === 'FREE_TRIAL') {
+                if (!UNLIMITED_ACCESS && $currentUser && $currentUser['plan'] === 'FREE_TRIAL') {
                     $setParts[] = "`deleteAt` = ?";
                     $params[] = date('Y-m-d H:i:s', strtotime('+14 days'));
                 }
@@ -276,7 +287,7 @@ try {
                 fastcgi_finish_request();
             } else {
                 if (!headers_sent()) header('Connection: close');
-                ob_end_flush();
+                if (ob_get_level() > 0) ob_end_flush();
                 flush();
             }
 
@@ -294,7 +305,8 @@ try {
                     $notifData = $notifStmt->fetch(PDO::FETCH_ASSOC);
 
                     if ($notifData && $notifData['emailNotifications'] && (UNLIMITED_ACCESS || $notifData['plan'] === 'PRO')
-                        && !empty($notifData['clientEmail']) && !empty($notifData['deliveryToken'])) {
+                        && !empty($notifData['clientEmail']) && !empty($notifData['deliveryToken'])
+                        && mayEmailClient($userId, $notifData['clientEmail'])) {
                         require_once __DIR__ . '/../helpers/mailer.php';
                         $deliveryUrl = 'https://pixelforge.pro/deliver/' . $notifData['deliveryToken'];
                         sendDeliveryReadyEmail(
@@ -334,7 +346,8 @@ try {
                     $notifData = $notifStmt->fetch(PDO::FETCH_ASSOC);
 
                     if ($notifData && $notifData['emailNotifications'] && (UNLIMITED_ACCESS || $notifData['plan'] === 'PRO')
-                        && !empty($notifData['clientEmail']) && !empty($notifData['shareId'])) {
+                        && !empty($notifData['clientEmail']) && !empty($notifData['shareId'])
+                        && mayEmailClient($userId, $notifData['clientEmail'])) {
                         require_once __DIR__ . '/../helpers/mailer.php';
                         $shareUrl = 'https://pixelforge.pro/share/' . $notifData['shareId'];
                         sendSelectionReadyEmail(
@@ -362,36 +375,7 @@ try {
             exit;
         }
 
-        // Collect all R2 keys for batch deletion
-        $r2Keys = [];
-
-        $photoStmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM Photo WHERE collectionId = ?");
-        $photoStmt->execute([$collectionId]);
-        foreach ($photoStmt->fetchAll(PDO::FETCH_ASSOC) as $photo) {
-            if (!empty($photo['storagePath'])) $r2Keys[] = $photo['storagePath'];
-            if (!empty($photo['thumbnailPath'])) $r2Keys[] = $photo['thumbnailPath'];
-            $r2Keys[] = 'collections/' . $collectionId . '/watermarked/' . $photo['id'] . '_wm.jpg';
-            $r2Keys[] = 'collections/' . $collectionId . '/watermarked/' . $photo['id'] . '_wm_full.jpg';
-        }
-
-        $editedStmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM EditedPhoto WHERE collectionId = ?");
-        $editedStmt->execute([$collectionId]);
-        foreach ($editedStmt->fetchAll(PDO::FETCH_ASSOC) as $edited) {
-            if (!empty($edited['storagePath'])) $r2Keys[] = $edited['storagePath'];
-            if (!empty($edited['thumbnailPath'])) $r2Keys[] = $edited['thumbnailPath'];
-            $r2Keys[] = portfolioPreviewKey($collectionId, $edited['id']);
-        }
-
-        // Batch delete all R2 objects (1 API call per 1000 keys instead of individual calls)
-        if (!empty($r2Keys)) {
-            r2DeleteBatch($r2Keys);
-        }
-
-        // Clear coverPhotoId to avoid circular FK constraint during cascade delete
-        $pdo->prepare("UPDATE `Collection` SET coverPhotoId = NULL WHERE id = ?")->execute([$collectionId]);
-
-        $stmt = $pdo->prepare("DELETE FROM `Collection` WHERE id = ? AND userId = ?");
-        $stmt->execute([$collectionId, $userId]);
+        deleteCollectionWithFiles($pdo, $collectionId);
 
         echo json_encode(["status" => "OK"]);
         exit;

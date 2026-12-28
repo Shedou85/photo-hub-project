@@ -5,6 +5,7 @@ header('Content-Type: application/json');
 
 require_once __DIR__ . '/../admin/auth-check.php';
 require_once __DIR__ . '/../helpers/audit-logger.php';
+require_once __DIR__ . '/../helpers/storage-cleanup.php';
 
 $targetCollectionId = $uriParts[2] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
@@ -131,7 +132,7 @@ try {
             ['deleted' => true, 'name' => $collection['name']]
         );
 
-        $pdo->prepare("DELETE FROM `Collection` WHERE id = ?")->execute([$targetCollectionId]);
+        deleteCollectionWithFiles($pdo, $targetCollectionId);
 
         echo json_encode(['status' => 'OK']);
         exit;

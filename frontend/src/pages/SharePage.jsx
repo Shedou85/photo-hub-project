@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { photoUrl, watermarkedPreviewUrl } from "../utils/photoUrl";
+import { photoUrl, watermarkedPreviewUrl, shareThumbnailUrl, showSharePreview } from "../utils/photoUrl";
 import SelectionBorder from "../components/primitives/SelectionBorder";
 import UpgradeModal from "../components/primitives/UpgradeModal";
 import SharePhotoCard from "../components/collection/SharePhotoCard";
@@ -10,8 +10,8 @@ import ShareLightbox from "../components/collection/ShareLightbox";
 import { useImageLoadingSet } from "../hooks/useImageLoading";
 import { getAccentButtonStyle } from "../utils/brandingUtils";
 import SEO from "../components/SEO";
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
-const UNLIMITED_ACCESS = true;
 
 function SharePage() {
   const { shareId } = useParams();
@@ -359,7 +359,7 @@ function SharePage() {
           setPasswordSubmitting(false);
           if (UNLIMITED_ACCESS) {
             coll.proFeatures = true;
-            if (coll.status === 'SELECTING') coll.watermarked = true;
+            coll.watermarked = true;
           }
           setCollection(coll);
           const initialLabels = new Map(
@@ -533,9 +533,8 @@ function SharePage() {
             }}
           >
             <img
-              src={collection.watermarked && coverPhoto.watermarkedThumbnailPath
-                ? photoUrl(coverPhoto.watermarkedThumbnailPath)
-                : photoUrl(coverPhoto.thumbnailPath ?? coverPhoto.storagePath)}
+              src={shareThumbnailUrl(collection, coverPhoto)}
+              onError={(e) => showSharePreview(e.currentTarget, collection, coverPhoto)}
               alt=""
               className="w-full h-full object-cover scale-110 brightness-[0.45]"
               aria-hidden="true"
@@ -882,9 +881,8 @@ function SharePage() {
                       className="group/review relative aspect-[4/5] rounded-lg overflow-hidden"
                     >
                       <img
-                        src={collection.watermarked && photo.watermarkedThumbnailPath
-                          ? photoUrl(photo.watermarkedThumbnailPath)
-                          : photoUrl(photo.thumbnailPath ?? photo.storagePath)}
+                        src={shareThumbnailUrl(collection, photo)}
+                        onError={(e) => showSharePreview(e.currentTarget, collection, photo)}
                         alt={photo.filename}
                         className="w-full h-full object-cover"
                         loading="lazy"

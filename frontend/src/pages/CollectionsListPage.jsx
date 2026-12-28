@@ -112,6 +112,9 @@ function CollectionsListPage() {
         if (data?.error === 'COLLECTION_LIMIT_REACHED') {
           throw new Error(t('plans.limitReachedCollections') + ' ' + t('plans.upgradeHint'));
         }
+        if (data?.error === 'CLIENT_EMAIL_INVALID') {
+          throw new Error(t('collection.clientEmailInvalid'));
+        }
         throw new Error(postError || t('collections.createFailed'));
       }
     });

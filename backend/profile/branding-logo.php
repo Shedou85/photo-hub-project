@@ -150,7 +150,7 @@ try {
     $stmt = $pdo->prepare("
         SELECT id, name, email, bio, createdAt, plan, role, subscriptionStatus,
                trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified,
-               brandingLogoUrl, brandingColor,
+               brandingLogoUrl, brandingColor, brandingSettings,
                (password IS NOT NULL) AS hasPassword
         FROM `User`
         WHERE id = ?
@@ -160,6 +160,7 @@ try {
     $updatedUser = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($updatedUser) {
         $updatedUser['hasPassword'] = (bool) $updatedUser['hasPassword'];
+        $updatedUser['brandingSettings'] = decodeBrandingSettings($updatedUser['brandingSettings']);
     }
 
     // Format datetime fields as ISO 8601 with timezone for correct frontend parsing

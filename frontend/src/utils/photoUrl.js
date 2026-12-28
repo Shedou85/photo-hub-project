@@ -22,3 +22,17 @@ export const watermarkedPreviewUrl = (shareId, photoId, shareToken = null) => {
   if (shareToken) url += `?token=${encodeURIComponent(shareToken)}`;
   return url;
 };
+
+/** Small photo on the client's selection page. Watermarked collections come without clean paths. */
+export const shareThumbnailUrl = (collection, photo) => {
+  if (!collection.watermarked) return photoUrl(photo.thumbnailPath ?? photo.storagePath);
+  return photo.watermarkedThumbnailPath
+    ? photoUrl(photo.watermarkedThumbnailPath)
+    : watermarkedPreviewUrl(collection.shareId, photo.id);
+};
+
+/** For onError: the watermarked thumbnail may not exist yet, the preview is made on request. */
+export const showSharePreview = (img, collection, photo) => {
+  const preview = watermarkedPreviewUrl(collection.shareId, photo.id);
+  if (collection.watermarked && img.src !== preview) img.src = preview;
+};

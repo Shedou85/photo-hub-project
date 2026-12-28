@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import FeedbackModal from './primitives/FeedbackModal';
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
 /**
  * Mobile bottom tab navigation bar.
@@ -19,7 +20,6 @@ import FeedbackModal from './primitives/FeedbackModal';
  * @example
  * <BottomNavigation />
  */
-const UNLIMITED_ACCESS = true;
 
 const BottomNavigation = () => {
   const location = useLocation();

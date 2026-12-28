@@ -329,8 +329,8 @@
     "searchPlaceholder": "Search collections...",
     "sortNewest": "Newest first",
     "sortOldest": "Oldest first",
-    "sortNameAsc": "Name A\u2013Z",
-    "sortNameDesc": "Name Z\u2013A",
+    "sortNameAsc": "Name A–Z",
+    "sortNameDesc": "Name Z–A",
     "sortStatus": "Status",
     "noSearchResults": "No collections found",
     "clearSearch": "Clear search",
@@ -338,7 +338,7 @@
       "prev": "Previous",
       "next": "Next",
       "page": "Page {{page}} of {{totalPages}}",
-      "showing": "Showing {{from}}\u2013{{to}} of {{total}}"
+      "showing": "Showing {{from}}–{{to}} of {{total}}"
     },
     "typeLabel": "What is this collection for?",
     "typeClient": "For a client to choose from",
@@ -564,7 +564,9 @@
     "portfolioReadyTitle": "Photos uploaded",
     "portfolioReadyDesc": "Turn the collection on in the public profile page and save.",
     "confirmDeletePhoto": "Delete the photo “{{name}}”? It cannot be restored.",
-    "photoDeleteFailed": "The photo could not be deleted."
+    "photoDeleteFailed": "The photo could not be deleted.",
+    "accountPhotoLimit": "Your account has reached the limit of {{limit}} photos. Delete collections you no longer need.",
+    "clientEmailInvalid": "Enter a valid client email address."
   },
   "share": {
     "loading": "Loading gallery...",
@@ -731,7 +733,7 @@
     "userDetail": {
       "title": "User Details",
       "collections": "Collections",
-      "openCollection": "Open \u2192",
+      "openCollection": "Open →",
       "deleteCollection": "Delete",
       "deleteCollectionConfirm": "Delete this collection and all its photos?",
       "deleteCollectionSuccess": "Collection deleted",
@@ -1063,5 +1065,23 @@
     "focusHint": "Click it in the photo, for example a face. It stays visible on every screen.",
     "focusX": "Left – right",
     "focusY": "Top – bottom"
+  },
+  "deleteAccount": {
+    "title": "Delete account",
+    "hint": "Permanently delete your account and all your data.",
+    "warning": "Your account, all collections, photos, client galleries and public profile will be deleted for good. Client links will stop working. This cannot be undone, so download your photos first.",
+    "passwordLabel": "Enter your password to confirm",
+    "emailLabel": "Type {{email}} to confirm",
+    "confirm": "Delete forever",
+    "deleting": "Deleting…",
+    "done": "Your account has been deleted.",
+    "errors": {
+      "PASSWORD_INCORRECT": "The password is incorrect.",
+      "EMAIL_MISMATCH": "The email address does not match.",
+      "ADMIN_ACCOUNT": "An administrator account cannot be deleted here.",
+      "ACTIVE_SUBSCRIPTION": "Cancel your subscription first.",
+      "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 15 minutes.",
+      "other": "The account could not be deleted. Try again."
+    }
   }
 }

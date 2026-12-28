@@ -7,9 +7,9 @@ import { api } from '../lib/api';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import TrialExpiredModal from '../components/primitives/TrialExpiredModal';
 import FeedbackModal from '../components/primitives/FeedbackModal';
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
 const SIDEBAR_WIDTH = 256;
-const UNLIMITED_ACCESS = true;
 const MS_PER_DAY = 86_400_000;
 
 const NAV_ITEMS = () => [

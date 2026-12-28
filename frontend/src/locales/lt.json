@@ -331,8 +331,8 @@
     "searchPlaceholder": "Ieškoti kolekcijų...",
     "sortNewest": "Naujausios pirma",
     "sortOldest": "Seniausios pirma",
-    "sortNameAsc": "Pavadinimas A\u2013Ž",
-    "sortNameDesc": "Pavadinimas Ž\u2013A",
+    "sortNameAsc": "Pavadinimas A–Ž",
+    "sortNameDesc": "Pavadinimas Ž–A",
     "sortStatus": "Būsena",
     "noSearchResults": "Kolekcijų nerasta",
     "clearSearch": "Išvalyti paiešką",
@@ -340,7 +340,7 @@
       "prev": "Ankstesnis",
       "next": "Kitas",
       "page": "Puslapis {{page}} iš {{totalPages}}",
-      "showing": "Rodoma {{from}}\u2013{{to}} iš {{total}}"
+      "showing": "Rodoma {{from}}–{{to}} iš {{total}}"
     },
     "typeLabel": "Kam skirta kolekcija?",
     "typeClient": "Klientui atsirinkti",
@@ -573,7 +573,9 @@
     "portfolioReadyTitle": "Nuotraukos įkeltos",
     "portfolioReadyDesc": "Įjunkite kolekciją viešo profilio puslapyje ir išsaugokite.",
     "confirmDeletePhoto": "Ištrinti nuotrauką „{{name}}“? Atkurti nebus galima.",
-    "photoDeleteFailed": "Nepavyko ištrinti nuotraukos."
+    "photoDeleteFailed": "Nepavyko ištrinti nuotraukos.",
+    "accountPhotoLimit": "Jūsų paskyroje pasiekta {{limit}} nuotraukų riba. Ištrinkite nebereikalingas kolekcijas.",
+    "clientEmailInvalid": "Įveskite teisingą kliento el. pašto adresą."
   },
   "share": {
     "loading": "Kraunama galerija...",
@@ -744,7 +746,7 @@
     "userDetail": {
       "title": "Vartotojo duomenys",
       "collections": "Kolekcijos",
-      "openCollection": "Atidaryti \u2192",
+      "openCollection": "Atidaryti →",
       "deleteCollection": "Trinti",
       "deleteCollectionConfirm": "Trinti šią kolekciją ir visas jos nuotraukas?",
       "deleteCollectionSuccess": "Kolekcija ištrinta",
@@ -1078,5 +1080,23 @@
     "focusHint": "Spustelėkite nuotraukoje, pavyzdžiui, veidą. Ši vieta liks matoma visuose ekranuose.",
     "focusX": "Kairė – dešinė",
     "focusY": "Viršus – apačia"
+  },
+  "deleteAccount": {
+    "title": "Ištrinti paskyrą",
+    "hint": "Visam laikui ištrinti paskyrą ir visus savo duomenis.",
+    "warning": "Paskyra, visos kolekcijos, nuotraukos, klientų galerijos ir viešas profilis bus ištrinti visam laikui. Klientams išsiųstos nuorodos nebeveiks. To atšaukti negalima, todėl pirmiausia atsisiųskite savo nuotraukas.",
+    "passwordLabel": "Patvirtinkite įvesdami slaptažodį",
+    "emailLabel": "Patvirtinkite įrašydami {{email}}",
+    "confirm": "Ištrinti visam laikui",
+    "deleting": "Trinama…",
+    "done": "Paskyra ištrinta.",
+    "errors": {
+      "PASSWORD_INCORRECT": "Slaptažodis neteisingas.",
+      "EMAIL_MISMATCH": "El. pašto adresas nesutampa.",
+      "ADMIN_ACCOUNT": "Administratoriaus paskyros čia ištrinti negalima.",
+      "ACTIVE_SUBSCRIPTION": "Pirmiausia atšaukite prenumeratą.",
+      "TOO_MANY_ATTEMPTS": "Per daug bandymų. Bandykite po 15 minučių.",
+      "other": "Paskyros ištrinti nepavyko. Bandykite dar kartą."
+    }
   }
 }

@@ -7,9 +7,9 @@ import BottomNavigation from '../components/BottomNavigation';
 import TrialExpiredModal from '../components/primitives/TrialExpiredModal';
 import { api } from '../lib/api';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
 const MS_PER_DAY = 86_400_000;
-const UNLIMITED_ACCESS = true;
 
 /**
  * Mobile layout shell with bottom tab navigation.

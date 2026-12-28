@@ -8,6 +8,11 @@
  * Usage (SSH): php migrations/migrate-to-r2.php
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../helpers/r2.php';

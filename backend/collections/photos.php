@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/session.php';
+require_once __DIR__ . '/../helpers/account-limits.php';
 require_once __DIR__ . '/../helpers/r2.php';
 require_once __DIR__ . '/../helpers/watermark.php';
 
@@ -125,6 +126,8 @@ try {
                 }
             }
         }
+
+        requireAccountPhotoRoom($pdo, $collectionId);
 
         $result = handleFileUpload($_FILES['file'], $collectionId);
         if (!$result['ok']) {

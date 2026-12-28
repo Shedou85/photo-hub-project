@@ -10,6 +10,7 @@ vi.mock('../lib/api', () => ({
         post: vi.fn(),
     },
     resetCsrfToken: vi.fn(),
+    setOnUnauthorized: vi.fn(),
 }));
 
 import { api } from '../lib/api';
