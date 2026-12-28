@@ -15,6 +15,7 @@ export function toProfileForm(profile) {
     username: profile.username || profile.suggestedUsername || '',
     languages: profile.languages,
     sessionTypes: profile.sessionTypes,
+    cover: profile.cover || null,
   };
 }
 

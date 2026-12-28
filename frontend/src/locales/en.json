@@ -1037,8 +1037,21 @@
       "SESSION_TITLE_REQUIRED": "Enter a name for every session.",
       "TOO_MANY_SESSIONS": "You can add up to 12 sessions.",
       "PORTRAIT_INVALID": "This photo cannot be used. Choose a JPEG, PNG or WEBP up to 10 MB.",
-      "COLOR_INVALID": "The color must look like #6366f1."
+      "COLOR_INVALID": "The color must look like #6366f1.",
+      "COVER_INVALID": "This photo is no longer available. Choose another."
     },
-    "uploadReady": "Upload a finished collection"
+    "uploadReady": "Upload a finished collection",
+    "photoLink": "View photo",
+    "pageSections": "Page sections",
+    "noContacts": "Clients cannot contact you. Add at least a phone number or an email.",
+    "cover": "Cover photo",
+    "coverHint": "The large photo at the top of the page. Choose one with the subject in the middle: the sides are cropped on phones.",
+    "coverAuto": "The first photo of the newest collection is shown.",
+    "coverChosen": "The photo you chose is shown.",
+    "coverHidden": "The collection of the chosen photo is off, so the first photo of the newest collection is shown.",
+    "coverEmpty": "First turn on at least one collection under “Works”.",
+    "coverChoose": "Choose a photo",
+    "coverReset": "Choose automatically",
+    "coverCollection": "Collection"
   }
 }

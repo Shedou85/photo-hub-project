@@ -131,6 +131,13 @@ try {
         if (array_key_exists('sessionTypes', $data)) {
             $columns['sessionTypes'] = publicProfileSessionTypes($data['sessionTypes']);
         }
+        if (array_key_exists('coverPhotoId', $data)) {
+            $columns['coverPhotoId'] = publicProfileText($data, 'coverPhotoId', 191);
+            // Whether its collection is public is checked when the page is shown
+            if ($columns['coverPhotoId'] !== null && findCoverPhoto($pdo, $columns['coverPhotoId'], $userId) === null) {
+                failPublicProfile(400, 'COVER_INVALID');
+            }
+        }
 
         $columns['updatedAt'] = date('Y-m-d H:i:s.v');
         $assignments = implode(', ', array_map(fn(string $column) => "`{$column}` = ?", array_keys($columns)));
@@ -148,7 +155,8 @@ try {
 
     $stmt = $pdo->prepare(
         'SELECT name, bio, username, isProfilePublic, profileTagline, specialties, location, websiteUrl,
-                instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes, portraitPath
+                instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes, portraitPath,
+                coverPhotoId
          FROM `User` WHERE id = ? LIMIT 1'
     );
     $stmt->execute([$userId]);
@@ -163,7 +171,13 @@ try {
     $profile['languages'] = readLanguages($profile['languages']);
     $profile['sessionTypes'] = readSessionTypes($profile['sessionTypes'], $profile['specialties']);
     $profile['portraitUrl'] = $profile['portraitPath'] ? r2GetUrl($profile['portraitPath']) : null;
-    unset($profile['specialties'], $profile['portraitPath']);
+    $cover = $profile['coverPhotoId'] ? findCoverPhoto($pdo, $profile['coverPhotoId'], $userId) : null;
+    $profile['cover'] = $cover ? [
+        'id' => $cover['id'],
+        'collectionId' => $cover['collectionId'],
+        'thumbnailUrl' => $cover['thumbnailPath'] ? r2GetUrl($cover['thumbnailPath']) : null,
+    ] : null;
+    unset($profile['specialties'], $profile['portraitPath'], $profile['coverPhotoId']);
 
     $stmt = $pdo->prepare(
         "SELECT c.id, c.name, c.isPublicPortfolio, c.portfolioTitle, COUNT(e.id) AS photoCount,

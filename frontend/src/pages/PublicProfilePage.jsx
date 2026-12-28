@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
@@ -8,18 +9,24 @@ import AlbumSpread from '../components/public/AlbumSpread';
 import ContactSection from '../components/public/ContactSection';
 import LinkButtons from '../components/public/LinkButtons';
 import { directContacts, externalLinks } from '../components/public/contactLinks';
+import ProfileNav from '../components/public/ProfileNav';
+import SessionsSection from '../components/public/SessionsSection';
 import PortfolioPhoto from '../components/public/PortfolioPhoto';
 import PublicFooter from '../components/public/PublicFooter';
 import PublicPageStatus from '../components/public/PublicPageStatus';
 import { usePublicData } from '../hooks/usePublicData';
 import { displayFont } from '../utils/displayFont';
+import { languageName } from '../utils/languageName';
 import { portfolioPreviewUrl } from '../utils/photoUrl';
 
 const CONTAINER_CLASSES = 'w-full max-w-[1400px] mx-auto px-4 sm:px-8';
+// The space above each heading also keeps it clear of the bar with the page links
+const SECTION_CLASSES = `${CONTAINER_CLASSES} pt-14 sm:pt-20`;
 
 function PublicProfilePage() {
   const { username } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const headerRef = useRef(null);
   const { state, data } = usePublicData(`/u/${encodeURIComponent(username)}`);
 
   if (state !== 'ready') return <PublicPageStatus state={state} />;
@@ -28,16 +35,25 @@ function PublicProfilePage() {
   const name = profile.name || profile.username;
   const headingFont = displayFont(profile.fontFamily);
   const [newest] = collections;
-  const heroPhoto = newest?.photos[0];
+  const cover = data.cover || (newest && { collectionId: newest.id, title: newest.title, photo: newest.photos[0] });
   const direct = directContacts(profile, t);
+  const external = externalLinks(profile, t);
   const accentColor = profile.accentColor || '#ffffff';
+  const languages = profile.languages.map((code) => languageName(code, i18n.language)).join(', ');
 
-  // The opening photo is not repeated below when the album has enough others
-  const spreadPhotos = (collection) =>
-    collection === newest && collection.photos.length > 3 ? collection.photos.slice(1) : collection.photos;
+  // The cover is not repeated below, unless it is the only photo of its collection
+  const spreadPhotos = ({ photos }) => {
+    const others = photos.filter(({ id }) => id !== cover.photo.id);
+    return others.length > 0 ? others : photos;
+  };
 
-  // A single collection with a full set of photos spans the page
-  const isWide = collections.length === 1 && spreadPhotos(newest).length >= 3;
+  const sections = [
+    collections.length > 0 && { id: 'works', title: t('publicProfile.portfolio') },
+    (profile.bio || profile.portraitUrl) && { id: 'about', title: t('publicProfile.about') },
+    profile.sessionTypes.length > 0 && { id: 'sessions', title: t('publicProfile.sessions') },
+    (direct.length > 0 || external.length > 0) && { id: 'contacts', title: t('publicProfile.contacts') },
+  ].filter(Boolean);
+  const has = (sectionId) => sections.some(({ id }) => id === sectionId);
 
   return (
     <div className={clsx('min-h-screen bg-viewer font-sans text-white', direct.length > 0 && 'pb-20 sm:pb-0')}>
@@ -45,16 +61,27 @@ function PublicProfilePage() {
         title={`${name} – ${t('publicProfile.seoSuffix')}`}
         description={profile.tagline || profile.bio?.slice(0, 155) || profile.sessionTypes.map(({ title }) => title).join(', ') || undefined}
         path={`/${profile.username}`}
-        image={heroPhoto ? portfolioPreviewUrl(profile.username, newest.id, heroPhoto.id) : undefined}
+        image={cover ? portfolioPreviewUrl(profile.username, cover.collectionId, cover.photo.id) : undefined}
       />
 
-      <header className={clsx('relative flex flex-col overflow-hidden', heroPhoto && 'min-h-[min(92svh,1000px)]')}>
-        {heroPhoto && (
+      {sections.length > 1 && (
+        <ProfileNav
+          name={name}
+          sections={sections}
+          headerRef={headerRef}
+          label={t('publicProfile.pageSections')}
+          titleClassName={headingFont}
+        />
+      )}
+
+      <header ref={headerRef} className={clsx('relative flex flex-col overflow-hidden', cover && 'min-h-[min(92svh,1000px)]')}>
+        {cover && (
           <>
             <PortfolioPhoto
               username={profile.username}
-              collectionId={newest.id}
-              photo={heroPhoto}
+              collectionId={cover.collectionId}
+              photo={cover.photo}
+              alt={cover.title}
               sizes="100vw"
               priority
             />
@@ -76,8 +103,14 @@ function PublicProfilePage() {
           {profile.tagline && (
             <p className="mt-4 text-lg sm:text-xl text-white/90 max-w-[40ch] break-words">{profile.tagline}</p>
           )}
+          {(profile.location || languages) && (
+            <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-white/90">
+              {profile.location && <span className="break-words min-w-0">{profile.location}</span>}
+              {languages && <span><span className="sr-only">{t('publicProfile.languages')}: </span>{languages}</span>}
+            </p>
+          )}
           <LinkButtons
-            links={direct.length > 0 ? direct : externalLinks(profile, t)}
+            links={direct.length > 0 ? direct : external}
             accentColor={accentColor}
             // On phones the bar at the bottom of the screen already has these
             className={clsx('mt-7 flex-wrap', direct.length > 0 && 'max-sm:hidden')}
@@ -86,43 +119,40 @@ function PublicProfilePage() {
       </header>
 
       <main>
-        <AboutSection profile={profile} name={name} className={clsx(CONTAINER_CLASSES, 'pt-14 sm:pt-20')} />
-
-        {profile.sessionTypes.length > 0 && (
-          <section className={clsx(CONTAINER_CLASSES, 'pt-16 sm:pt-24')}>
-            <h2 className={clsx('text-2xl sm:text-3xl mb-6 sm:mb-8', headingFont)}>{t('publicProfile.sessions')}</h2>
-            <dl className="grid gap-x-10 sm:gap-x-14 sm:grid-cols-2">
-              {profile.sessionTypes.map(({ title, description }, index) => (
-                <div key={index} className="py-5 border-t border-white/15 min-w-0">
-                  <dt className="text-lg font-medium text-white break-words">{title}</dt>
-                  {description && <dd className="mt-1.5 text-viewer-muted leading-relaxed max-w-[55ch] break-words">{description}</dd>}
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-
-        <section className={clsx(CONTAINER_CLASSES, 'pt-16 sm:pt-24')}>
+        <section id="works" className={SECTION_CLASSES}>
           <h2 className={clsx('text-2xl sm:text-3xl mb-6 sm:mb-8', headingFont)}>{t('publicProfile.portfolio')}</h2>
           {collections.length > 0 ? (
-            <div className={clsx('grid gap-5 sm:gap-6', !isWide && 'md:grid-cols-2')}>
-              {collections.map((collection) => (
-                <AlbumSpread
-                  key={collection.id}
-                  username={profile.username}
-                  collection={collection}
-                  photos={spreadPhotos(collection)}
-                  wide={isWide}
-                  titleClassName={headingFont}
-                />
-              ))}
+            <div className="grid gap-5 sm:gap-6 md:grid-cols-2">
+              {collections.map((collection, index) => {
+                // The last of an odd number would stand alone in its row
+                const isWide = index === collections.length - 1 && index % 2 === 0;
+                return (
+                  <div key={collection.id} className={clsx('min-w-0', isWide && 'md:col-span-2')}>
+                    <AlbumSpread
+                      username={profile.username}
+                      collection={collection}
+                      photos={spreadPhotos(collection)}
+                      wide={isWide}
+                      titleClassName={headingFont}
+                    />
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="text-viewer-muted">{t('publicProfile.noPortfolio')}</p>
           )}
         </section>
 
-        <ContactSection profile={profile} headingFont={headingFont} className={clsx(CONTAINER_CLASSES, 'pt-20 sm:pt-32')} />
+        {has('about') && (
+          <AboutSection id="about" profile={profile} name={name} headingFont={headingFont} className={SECTION_CLASSES} />
+        )}
+        {has('sessions') && (
+          <SessionsSection id="sessions" sessionTypes={profile.sessionTypes} headingFont={headingFont} className={SECTION_CLASSES} />
+        )}
+        {has('contacts') && (
+          <ContactSection id="contacts" profile={profile} headingFont={headingFont} className={SECTION_CLASSES} />
+        )}
       </main>
 
       <PublicFooter />

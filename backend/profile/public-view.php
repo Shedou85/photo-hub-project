@@ -58,7 +58,7 @@ try {
     $stmt = $pdo->prepare(
         "SELECT id, name, username, bio, profileTagline, specialties, location, websiteUrl,
                 instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes,
-                portraitPath, brandingColor, brandingLogoUrl, brandingSettings, plan
+                portraitPath, coverPhotoId, brandingColor, brandingLogoUrl, brandingSettings, plan
          FROM `User`
          WHERE username = ? AND isProfilePublic = 1 AND status = 'ACTIVE' LIMIT 1"
     );
@@ -100,6 +100,8 @@ try {
             $collections[$id]['photos'][] = publicPhoto($row);
         }
 
+        $cover = $user['coverPhotoId'] ? findCoverPhoto($pdo, $user['coverPhotoId'], $user['id'], true) : null;
+
         $showLogo = (UNLIMITED_ACCESS || $user['plan'] === 'PRO') && !empty($user['brandingLogoUrl']);
         echo json_encode([
             'status' => 'OK',
@@ -119,6 +121,12 @@ try {
                 'contactPhone' => $user['contactPhone'],
                 'logoUrl' => $showLogo ? r2GetUrl($user['brandingLogoUrl']) : null,
             ] + $branding,
+            // Null when none was chosen or its collection is no longer public
+            'cover' => $cover ? [
+                'collectionId' => $cover['collectionId'],
+                'title' => $cover['portfolioTitle'],
+                'photo' => publicPhoto($cover),
+            ] : null,
             'collections' => array_values($collections),
         ]);
         exit;

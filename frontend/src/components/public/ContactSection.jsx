@@ -4,16 +4,14 @@ import LinkButtons, { BUTTON_CLASSES } from './LinkButtons';
 import { directContacts, externalLinks } from './contactLinks';
 import { downloadContactCard } from '../../utils/contactCard';
 
-/** Phone and email in large type, a contact card to save, and links to other pages. */
-function ContactSection({ profile, headingFont, className }) {
+/** Phone and email in large type, a contact card to save, and links to other pages. Needs at least one of them. */
+function ContactSection({ id, profile, headingFont, className }) {
   const { t } = useTranslation();
   const direct = directContacts(profile, t);
   const external = externalLinks(profile, t);
 
-  if (direct.length === 0 && external.length === 0) return null;
-
   return (
-    <section className={className}>
+    <section id={id} className={className}>
       <h2 className={clsx('text-3xl sm:text-4xl mb-6 sm:mb-8', headingFont)}>{t('publicProfile.contactTitle')}</h2>
       {direct.length > 0 && (
         <div className="mb-8 flex flex-col items-start gap-3">

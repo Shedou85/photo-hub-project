@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import PageHeader from '../components/PageHeader';
 import SEO from '../components/SEO';
 import BrandingFields from '../components/settings/profile/BrandingFields';
+import CoverPicker from '../components/settings/profile/CoverPicker';
 import { FormSection, INPUT_CLASSES, Switch, TextField } from '../components/settings/profile/formControls';
 import LanguagePicker from '../components/settings/profile/LanguagePicker';
 import PortfolioPicker from '../components/settings/profile/PortfolioPicker';
@@ -91,7 +92,8 @@ function PublicProfileSettingsPage() {
     let currentUser = user;
 
     if (!isSame(form.profile, saved.profile)) {
-      const { data, error } = await api.patch('/profile/public', form.profile);
+      const { cover, ...fields } = form.profile;
+      const { data, error } = await api.patch('/profile/public', { ...fields, coverPhotoId: cover?.id ?? null });
       if (error || !data?.profile) return error || 'saveFailed';
       const profile = toProfileForm(data.profile);
       setPart('profile', profile);
@@ -152,6 +154,8 @@ function PublicProfileSettingsPage() {
     />
   );
 
+  const hasContacts = ['contactEmail', 'contactPhone', 'facebookUrl', 'instagramUrl', 'websiteUrl']
+    .some((field) => form?.profile[field].trim());
   const publishedAs = saved?.profile.isProfilePublic ? saved.profile.username : null;
 
   return (
@@ -218,6 +222,11 @@ function PublicProfileSettingsPage() {
           </FormSection>
 
           <FormSection id="contacts" title={t('publicProfile.contacts')} hint={t('publicProfile.contactsHint')}>
+            {!hasContacts && (
+              <p className="m-0 mb-5 rounded-lg px-4 py-3 bg-amber-500/10 border border-amber-500/20 text-sm text-amber-200">
+                {t('publicProfile.noContacts')}
+              </p>
+            )}
             <div className="grid gap-5 sm:grid-cols-2">
               {textField('contactEmail', 191, { type: 'email' })}
               {textField('contactPhone', 30, { type: 'tel', placeholder: '+370 600 00000' })}
@@ -231,10 +240,15 @@ function PublicProfileSettingsPage() {
             <PortfolioPicker value={form.collections} onChange={(value) => setPart('collections', value)} />
           </FormSection>
 
+          <FormSection id="cover" title={t('publicProfile.cover')} hint={t('publicProfile.coverHint')}>
+            <CoverPicker value={form.profile.cover} collections={form.collections} onChange={setField('cover')} />
+          </FormSection>
+
           <FormSection id="look" title={t('publicProfile.look')} hint={t('publicProfile.lookHint')}>
             <BrandingFields
               user={user}
               isPro={isPro}
+              sampleText={form.profile.name}
               value={form.branding}
               onChange={(value) => setPart('branding', value)}
               onUserChange={login}

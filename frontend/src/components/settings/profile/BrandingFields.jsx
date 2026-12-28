@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../lib/api';
 import { toast } from 'sonner';
+import { displayFont } from '../../../utils/displayFont';
 import { getAccentButtonStyle } from '../../../utils/brandingUtils';
 import { DEFAULT_ACCENT_COLOR, DEFAULT_BRANDING } from '../../../utils/profileForm';
 
@@ -10,7 +11,7 @@ import { DEFAULT_ACCENT_COLOR, DEFAULT_BRANDING } from '../../../utils/profileFo
  * Logo, typeface and accent color, used by the public profile and by client galleries.
  * The logo is saved at once; everything else is part of the form.
  */
-function BrandingFields({ user, isPro, value, onChange, onUserChange }) {
+function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange }) {
   const { t } = useTranslation();
   const { color, logoHeight, logoPosition, fontFamily } = value;
   const accentColor = color || DEFAULT_ACCENT_COLOR;
@@ -68,9 +69,9 @@ function BrandingFields({ user, isPro, value, onChange, onUserChange }) {
   }, [applyUser, t]);
 
   const fontOptions = [
-    { id: 'sans', name: t('profile.branding.fontModern'), class: 'font-sans' },
-    { id: 'serif-display', name: t('profile.branding.fontClassic'), class: 'font-serif-display' },
-    { id: 'mono', name: t('profile.branding.fontMinimal'), class: 'font-mono' },
+    { id: 'sans', name: t('profile.branding.fontModern') },
+    { id: 'serif-display', name: t('profile.branding.fontClassic') },
+    { id: 'mono', name: t('profile.branding.fontMinimal') },
   ];
 
   return (
@@ -185,20 +186,21 @@ function BrandingFields({ user, isPro, value, onChange, onUserChange }) {
               <label className="block mb-2 text-sm font-semibold text-white/60">
                 {t('profile.branding.typography')}
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid sm:grid-cols-3 gap-2">
                 {fontOptions.map((font) => (
                   <button
                     key={font.id}
                     type="button"
+                    aria-pressed={fontFamily === font.id}
                     onClick={() => set('fontFamily')(font.id)}
-                    className={`py-3 px-2 rounded-xl border-2 transition-all flex flex-col items-center gap-1.5 ${
+                    className={`min-w-0 py-5 px-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${
                       fontFamily === font.id
                         ? 'border-indigo-500 bg-indigo-500/10 text-white'
                         : 'border-white/[0.08] bg-white/[0.02] text-white/60 hover:border-white/20 hover:text-white/60'
                     }`}
                   >
-                    <span className={`text-xl ${font.class}`}>Aa</span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider">{font.name}</span>
+                    <span className={`max-w-full truncate text-2xl leading-tight ${displayFont(font.id)}`}>{sampleText || 'Aa'}</span>
+                    <span className="text-xs font-medium">{font.name}</span>
                   </button>
                 ))}
               </div>

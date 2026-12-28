@@ -51,6 +51,7 @@ CREATE TABLE `User` (
   `languages` VARCHAR(60) NULL,
   `sessionTypes` TEXT NULL,
   `portraitPath` VARCHAR(191) NULL,
+  `coverPhotoId` VARCHAR(191) NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `User_email_key` (`email`),
   UNIQUE KEY `User_username_key` (`username`),
