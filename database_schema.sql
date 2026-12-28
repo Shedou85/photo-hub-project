@@ -56,6 +56,7 @@ CREATE TABLE `User` (
   `coverFocusX` TINYINT UNSIGNED NULL,
   `coverFocusY` TINYINT UNSIGNED NULL,
   `locale` VARCHAR(5) NULL,
+  `inquiriesEnabled` BOOLEAN NOT NULL DEFAULT true,
   PRIMARY KEY (`id`),
   UNIQUE KEY `User_email_key` (`email`),
   UNIQUE KEY `User_username_key` (`username`),

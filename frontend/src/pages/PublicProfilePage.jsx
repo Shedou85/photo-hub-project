@@ -8,7 +8,7 @@ import AboutSection from '../components/public/AboutSection';
 import AlbumSpread from '../components/public/AlbumSpread';
 import ContactSection from '../components/public/ContactSection';
 import LinkButtons from '../components/public/LinkButtons';
-import { directContacts, externalLinks } from '../components/public/contactLinks';
+import { externalLinks, mainActions } from '../components/public/contactLinks';
 import ProfileNav from '../components/public/ProfileNav';
 import SessionsSection from '../components/public/SessionsSection';
 import PortfolioPhoto from '../components/public/PortfolioPhoto';
@@ -50,7 +50,7 @@ function PublicProfilePage() {
   const name = profile.name || profile.username;
   const headingFont = displayFont(profile.fontFamily);
   const cover = resolveCover(data, name);
-  const direct = directContacts(profile, t);
+  const actions = mainActions(profile, t);
   const external = externalLinks(profile, t);
   const accentColor = profile.accentColor || '#ffffff';
   const languages = profile.languages.map((code) => languageName(code, i18n.language)).join(', ');
@@ -65,12 +65,12 @@ function PublicProfilePage() {
     collections.length > 0 && { id: 'works', title: t('publicProfile.portfolio') },
     (profile.bio || profile.portraitUrl) && { id: 'about', title: t('publicProfile.about') },
     profile.sessionTypes.length > 0 && { id: 'sessions', title: t('publicProfile.sessions') },
-    (direct.length > 0 || external.length > 0) && { id: 'contacts', title: t('publicProfile.contacts') },
+    (actions.length > 0 || external.length > 0) && { id: 'contacts', title: t('publicProfile.contacts') },
   ].filter(Boolean);
   const has = (sectionId) => sections.some(({ id }) => id === sectionId);
 
   return (
-    <div className={clsx('min-h-screen bg-viewer font-sans text-white', direct.length > 0 && 'pb-20 sm:pb-0')}>
+    <div className={clsx('min-h-screen bg-viewer font-sans text-white', actions.length > 0 && 'pb-20 sm:pb-0')}>
       <SEO
         title={`${name} – ${t('publicProfile.seoSuffix')}`}
         description={profile.tagline || profile.bio?.slice(0, 155) || profile.sessionTypes.map(({ title }) => title).join(', ') || undefined}
@@ -125,10 +125,10 @@ function PublicProfilePage() {
             </p>
           )}
           <LinkButtons
-            links={direct.length > 0 ? direct : external}
+            links={actions.length > 0 ? actions : external}
             accentColor={accentColor}
             // On phones the bar at the bottom of the screen already has these
-            className={clsx('mt-7 flex-wrap', direct.length > 0 && 'max-sm:hidden')}
+            className={clsx('mt-7 flex-wrap', actions.length > 0 && 'max-sm:hidden')}
           />
         </div>
       </header>
@@ -166,18 +166,18 @@ function PublicProfilePage() {
           <SessionsSection id="sessions" sessionTypes={profile.sessionTypes} headingFont={headingFont} className={SECTION_CLASSES} />
         )}
         {has('contacts') && (
-          <ContactSection id="contacts" profile={profile} headingFont={headingFont} className={SECTION_CLASSES} />
+          <ContactSection id="contacts" profile={profile} headingFont={headingFont} accentColor={accentColor} className={SECTION_CLASSES} />
         )}
       </main>
 
       <PublicFooter />
 
-      {direct.length > 0 && (
+      {actions.length > 0 && (
         <nav
           aria-label={t('publicProfile.contacts')}
           className="sm:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-viewer border-t border-white/15"
         >
-          <LinkButtons links={direct} accentColor={accentColor} buttonClassName="flex-1" />
+          <LinkButtons links={actions} accentColor={accentColor} buttonClassName="flex-auto !px-3 whitespace-nowrap" />
         </nav>
       )}
     </div>

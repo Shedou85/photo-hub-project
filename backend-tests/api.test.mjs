@@ -241,7 +241,7 @@ test('every email exists in every language', async () => {
   const missing = await app.runCode(`<?php
     require '/app/helpers/locale.php';
     require '/app/helpers/mail-texts.php';
-    foreach (MAIL_TEXTS + ['common' => MAIL_COMMON_TEXTS] as $type => $texts)
+    foreach (MAIL_TEXTS + ['common' => MAIL_COMMON_TEXTS, 'inquiry' => MAIL_INQUIRY_TEXTS, 'labels' => array_map(fn($texts) => $texts['labels'], MAIL_INQUIRY_TEXTS)] as $type => $texts)
       foreach (SUPPORTED_LOCALES as $locale)
         if (array_diff_key($texts['en'], array_filter($texts[$locale] ?? []))) echo "$type/$locale ";`);
   assert.equal(missing, '');
@@ -308,4 +308,53 @@ test('clients who have not finished are reminded once, three days before', async
   // A new date means a new reminder
   await call('PATCH', '/collections/r1', { expiresOn: dayFromNow(2) });
   assert.equal((await run())[0].sent, 1);
+});
+
+test('an inquiry from a public profile is emailed to the photographer', async () => {
+  await app.clearRateLimits();
+  app.takeMails();
+  await addUser('booked', { username: 'booked', isProfilePublic: 1, locale: 'en', contactEmail: 'other@example.test' });
+  const visitor = app.browser();
+  const inquiry = {
+    name: 'Eve\r\nBcc: x@example.test', email: 'eve@example.test', phone: '+370 600 00000', sessionType: 'Family',
+    date: '2027-05-01', message: 'Hello <b>\nSecond line', locale: 'lt',
+  };
+  const send = (changes) => visitor('POST', '/u/booked/inquiry', { ...inquiry, ...changes });
+
+  for (const [changes, error] of [
+    [{ message: ' ' }, 'FIELDS_REQUIRED'], [{ email: 'eve' }, 'EMAIL_INVALID'], [{ phone: 'call me' }, 'PHONE_INVALID'],
+    [{ date: '2027-02-31' }, 'DATE_INVALID'], [{ date: 'soon' }, 'DATE_INVALID'], [{ message: 'x'.repeat(3001) }, 'FIELD_TOO_LONG'],
+  ]) {
+    const response = await send(changes);
+    assert.deepEqual([response.status, response.json.error], [400, error]);
+  }
+  assert.equal((await send({ extra: 'robot' })).status, 200);
+  assert.equal(app.takeMails().length, 0);
+
+  const sent = await send({});
+  assert.deepEqual([sent.status, sent.json], [200, { status: 'OK' }]);
+  const [mail] = app.takeMails();
+  assert.deepEqual([mail.to, mail.replyTo], ['booked@example.test', 'eve@example.test']);
+  assert.equal(mail.subject, 'New inquiry: Eve Bcc: x@example.test');
+  assert.match(mail.html, /Hello &lt;b&gt;<br \/>\nSecond line/);
+  assert.match(mail.text, /Preferred date:\nMay 1, 2027/);
+
+  assert.equal((await send({ phone: '', sessionType: '', date: '' })).status, 200);
+  assert.doesNotMatch(app.takeMails()[0].text, /Phone|session|date/);
+
+  for (let i = 0; i < 3; i++) await send({});
+  assert.equal((await send({})).status, 429);
+});
+
+test('the inquiry form can be turned off', async () => {
+  await addUser('busy', { username: 'busy', isProfilePublic: 1 });
+  const call = await signIn('busy');
+  const isShown = async () => (await app.browser()('GET', '/u/busy')).json.profile.inquiriesEnabled;
+  assert.equal(await isShown(), true);
+  const profile = { username: 'busy', isProfilePublic: true };
+  assert.equal((await call('PATCH', '/profile/public', { ...profile, inquiriesEnabled: false })).json.profile.inquiriesEnabled, false);
+  await call('PATCH', '/profile/public', profile);
+  assert.equal(await isShown(), false);
+  const closed = await app.browser()('POST', '/u/busy/inquiry', { name: 'Eve', email: 'eve@example.test', message: 'Hi' });
+  assert.equal(closed.status, 404);
 });

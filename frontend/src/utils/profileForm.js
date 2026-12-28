@@ -12,6 +12,7 @@ export function toProfileForm(profile) {
   return {
     ...Object.fromEntries(TEXT_FIELDS.map((field) => [field, profile[field] || ''])),
     isProfilePublic: profile.isProfilePublic,
+    inquiriesEnabled: profile.inquiriesEnabled,
     username: profile.username || profile.suggestedUsername || '',
     languages: profile.languages,
     sessionTypes: profile.sessionTypes,

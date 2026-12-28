@@ -125,6 +125,9 @@ try {
             }
         }
 
+        if (array_key_exists('inquiriesEnabled', $data)) {
+            $columns['inquiriesEnabled'] = $data['inquiriesEnabled'] === true ? 1 : 0;
+        }
         if (array_key_exists('languages', $data)) {
             $chosen = is_array($data['languages']) ? $data['languages'] : [];
             $columns['languages'] = implode(',', array_intersect(PROFILE_LANGUAGES, $chosen)) ?: null;
@@ -173,7 +176,7 @@ try {
 
     $stmt = $pdo->prepare(
         'SELECT id, name, bio, username, isProfilePublic, profileTagline, specialties, location, websiteUrl,
-                instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes, portraitPath,
+                instagramUrl, facebookUrl, contactEmail, contactPhone, inquiriesEnabled, languages, sessionTypes, portraitPath,
                 coverPath, coverPhotoId, coverFocusX, coverFocusY
          FROM `User` WHERE id = ? LIMIT 1'
     );
@@ -184,6 +187,7 @@ try {
     }
 
     $profile['isProfilePublic'] = (bool) $profile['isProfilePublic'];
+    $profile['inquiriesEnabled'] = (bool) $profile['inquiriesEnabled'];
     $profile['suggestedUsername'] = $profile['username']
         ?? generateUniqueUsername($pdo, (string) $profile['name'], $userId);
     $profile['languages'] = readLanguages($profile['languages']);

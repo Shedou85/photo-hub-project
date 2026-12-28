@@ -442,6 +442,12 @@ switch ($requestUri) {
             break;
         }
 
+        // Handle /u/{username}/inquiry — message to the photographer, no auth
+        if ($requestMethod === 'POST' && preg_match('#^/u/[^/]+/inquiry$#', $requestUri)) {
+            require_once __DIR__ . '/profile/inquiry.php';
+            break;
+        }
+
         // Handle /u/{username}[/{collectionId}[/{photoId}]] — public profiles, no auth
         if (strpos($requestUri, '/u/') === 0) {
             require_once __DIR__ . '/profile/public-view.php';

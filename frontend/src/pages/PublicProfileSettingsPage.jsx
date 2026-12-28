@@ -237,7 +237,11 @@ function PublicProfileSettingsPage() {
           </FormSection>
 
           <FormSection id="contacts" title={t('publicProfile.contacts')} hint={t('publicProfile.contactsHint')}>
-            {!hasContacts && (
+            <Switch checked={form.profile.inquiriesEnabled} onChange={setField('inquiriesEnabled')}>
+              {t('publicProfile.inquiries')}
+            </Switch>
+            <p className="m-0 mb-5 text-xs text-white/60">{t('publicProfile.inquiriesHint', { email: user?.email })}</p>
+            {!hasContacts && !form.profile.inquiriesEnabled && (
               <p className="m-0 mb-5 rounded-lg px-4 py-3 bg-amber-500/10 border border-amber-500/20 text-sm text-amber-200">
                 {t('publicProfile.noContacts')}
               </p>

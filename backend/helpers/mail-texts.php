@@ -198,3 +198,28 @@ const MAIL_TEXTS = [
         ],
     ],
 ];
+
+// Inquiry from the form on a public profile. Labels are in the order the fields are shown.
+const MAIL_INQUIRY_TEXTS = [
+    'lt' => [
+        'subject' => 'Nauja užklausa',
+        'title'   => 'Nauja užklausa',
+        'body'    => 'Jums parašė lankytojas iš viešo profilio. Kad jam atsakytumėte, tiesiog atsakykite į šį laišką.',
+        'labels'  => ['name' => 'Vardas', 'email' => 'El. paštas', 'phone' => 'Telefonas', 'sessionType' => 'Fotosesija', 'date' => 'Pageidaujama data', 'message' => 'Žinutė'],
+        'footer'  => 'Užklausa išsiųsta per jūsų „PixelForge“ (pixelforge.pro) profilį. Formą galite išjungti viešo profilio nustatymuose.',
+    ],
+    'en' => [
+        'subject' => 'New inquiry',
+        'title'   => 'New inquiry',
+        'body'    => 'A visitor to your public profile has written to you. To answer, just reply to this email.',
+        'labels'  => ['name' => 'Name', 'email' => 'Email', 'phone' => 'Phone', 'sessionType' => 'Photo session', 'date' => 'Preferred date', 'message' => 'Message'],
+        'footer'  => 'Sent through your PixelForge (pixelforge.pro) profile. You can turn the form off in the public profile settings.',
+    ],
+    'ru' => [
+        'subject' => 'Новая заявка',
+        'title'   => 'Новая заявка',
+        'body'    => 'Вам написал посетитель вашего публичного профиля. Чтобы ответить ему, просто ответьте на это письмо.',
+        'labels'  => ['name' => 'Имя', 'email' => 'Эл. почта', 'phone' => 'Телефон', 'sessionType' => 'Фотосессия', 'date' => 'Желаемая дата', 'message' => 'Сообщение'],
+        'footer'  => 'Отправлено через ваш профиль PixelForge (pixelforge.pro). Форму можно отключить в настройках публичного профиля.',
+    ],
+];

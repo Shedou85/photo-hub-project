@@ -58,7 +58,7 @@ try {
 
     $stmt = $pdo->prepare(
         "SELECT id, name, username, bio, profileTagline, specialties, location, websiteUrl,
-                instagramUrl, facebookUrl, contactEmail, contactPhone, languages, sessionTypes,
+                instagramUrl, facebookUrl, contactEmail, contactPhone, inquiriesEnabled, languages, sessionTypes,
                 portraitPath, coverPath, coverPhotoId, coverFocusX, coverFocusY, brandingColor, brandingLogoUrl, brandingSettings, plan
          FROM `User`
          WHERE username = ? AND isProfilePublic = 1 AND status = 'ACTIVE' LIMIT 1"
@@ -132,6 +132,7 @@ try {
                 'facebookUrl' => $user['facebookUrl'],
                 'contactEmail' => $user['contactEmail'],
                 'contactPhone' => $user['contactPhone'],
+                'inquiriesEnabled' => (bool) $user['inquiriesEnabled'],
                 'logoUrl' => $showLogo ? r2GetUrl($user['brandingLogoUrl']) : null,
             ] + $branding,
             // Null when none was chosen or its collection is no longer public

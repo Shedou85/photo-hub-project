@@ -77,10 +77,12 @@ namespace PHPMailer\\PHPMailer;
 class PHPMailer {
     const ENCRYPTION_SMTPS = 'ssl';
     public $to;
+    public $replyTo;
     function addAddress($email, $name = '') { $this->to = $email; }
+    function addReplyTo($email, $name = '') { $this->replyTo = $email; }
     function __call($method, $arguments) {}
     function send() {
-        file_put_contents('/mails.jsonl', json_encode(['to' => $this->to, 'subject' => $this->Subject, 'html' => $this->Body, 'text' => $this->AltBody]) . "\\n", FILE_APPEND);
+        file_put_contents('/mails.jsonl', json_encode(['to' => $this->to, 'replyTo' => $this->replyTo, 'subject' => $this->Subject, 'html' => $this->Body, 'text' => $this->AltBody]) . "\\n", FILE_APPEND);
         return true;
     }
 }`;
