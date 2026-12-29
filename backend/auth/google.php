@@ -41,6 +41,7 @@ try {
     $picture  = $payload['picture'] ?? null;
 
     $pdo = getDbConnection();
+    $isNewUser = false;
 
     // Look up existing Account by Google provider
     $stmt = $pdo->prepare(
@@ -92,6 +93,7 @@ try {
                 $stmt->execute([$accountId, $userId, $googleId]);
 
                 $pdo->commit();
+                $isNewUser = true;
 
                 // Fetch the newly created User
                 $stmt = $pdo->prepare(
@@ -155,6 +157,7 @@ try {
 
     echo json_encode([
         'status' => 'OK',
+        'isNewUser' => $isNewUser,
         'user'   => [
             'id'                      => $user['id'],
             'email'                   => $user['email'],

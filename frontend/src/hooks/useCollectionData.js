@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { api } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
 
 export function useCollectionData(id) {
   const navigate = useNavigate();
@@ -42,6 +43,7 @@ export function useCollectionData(id) {
     const { data, error: fetchError } = await api.patch(`/collections/${id}`, { status: 'SELECTING' });
     if (!fetchError && data?.status === 'OK') {
       setCollection(data.collection);
+      trackEvent('gallery_sent');
       toast.success(t('collection.statusUpdated'));
       const c = data.collection;
       if (c.emailNotifications && c.clientEmail) {

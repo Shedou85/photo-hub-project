@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
 import SEO from "../components/SEO";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import { trackEvent } from "../lib/analytics";
 
 function LoginPage() {
   const [email, setEmail] = useState("");
@@ -37,6 +38,7 @@ function LoginPage() {
       });
       const data = await res.json();
       if (data.status === 'OK') {
+        if (data.isNewUser) trackEvent('sign_up', { method: 'google' });
         login(data.user);
         navigate('/collections');
       } else {

@@ -11,6 +11,7 @@ import { useImageLoadingSet } from "../hooks/useImageLoading";
 import { getAccentButtonStyle } from "../utils/brandingUtils";
 import SEO from "../components/SEO";
 import LinkValidUntil from "../components/LinkValidUntil";
+import GalleryCredit from "../components/GalleryCredit";
 import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
 
@@ -764,14 +765,10 @@ function SharePage() {
                 alt={branding.photographerName || ''}
                 className="h-8 object-contain opacity-60"
               />
-              <p className="text-[10px] text-white/15">
-                {t("share.poweredBy")}
-              </p>
+              <GalleryCredit gallery="share" />
             </div>
           ) : (
-            <p className="text-[11px] text-white/20">
-              {t("share.poweredBy")}
-            </p>
+            <GalleryCredit gallery="share" />
           )}
         </div>
       </div>

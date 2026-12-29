@@ -5,6 +5,7 @@ import { downloadPhoto, downloadAllAsZip } from '../utils/download';
 import { photoUrl } from '../utils/photoUrl';
 import OptimizedImage from '../components/primitives/OptimizedImage';
 import LinkValidUntil from '../components/LinkValidUntil';
+import GalleryCredit from '../components/GalleryCredit';
 import { useImageLoadingSet } from '../hooks/useImageLoading';
 import { getAccentButtonStyle } from '../utils/brandingUtils';
 
@@ -471,12 +472,10 @@ function DeliveryPage() {
                 alt={branding.photographerName || ''}
                 className="h-8 object-contain opacity-60"
               />
-              <p className="text-[10px] text-white/15">
-                {t('delivery.poweredBy')}
-              </p>
+              <GalleryCredit gallery="delivery" />
             </div>
           ) : (
-            <p className="text-[11px] text-white/20">{t('delivery.poweredBy')}</p>
+            <GalleryCredit gallery="delivery" />
           )}
         </div>
       </div>

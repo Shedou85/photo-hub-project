@@ -21,7 +21,7 @@ export default function CookieConsentBanner() {
   function handleAcceptAll() {
     try { localStorage.setItem('cookieConsent', 'accepted'); } catch { /* storage unavailable */ }
     initGA();
-    trackPageView(window.location.pathname);
+    trackPageView();
     initMetaPixel();
     setVisible(false);
   }

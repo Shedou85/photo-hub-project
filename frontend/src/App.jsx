@@ -111,7 +111,7 @@ function App() {
 
   // Track SPA page views after GA is ready
   useEffect(() => {
-    trackPageView(location.pathname);
+    trackPageView();
   }, [location.pathname]);
 
   if (loading) return <PageLoader />;

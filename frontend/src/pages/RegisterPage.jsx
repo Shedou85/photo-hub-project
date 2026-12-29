@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTranslation, Trans } from "react-i18next";
 import SEO from "../components/SEO";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import { trackEvent } from "../lib/analytics";
 
 function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -43,6 +44,7 @@ function RegisterPage() {
       });
       const data = await res.json();
       if (data.status === 'OK') {
+        if (data.isNewUser) trackEvent('sign_up', { method: 'google' });
         login(data.user);
         navigate('/collections');
       } else {
@@ -160,6 +162,8 @@ function RegisterPage() {
         setIsSubmitting(false);
         return;
       }
+
+      trackEvent('sign_up', { method: 'email' });
 
       // Show verification email sent message
       if (registerData.emailSent === false) {
