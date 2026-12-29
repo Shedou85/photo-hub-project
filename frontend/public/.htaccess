@@ -25,7 +25,7 @@
   RewriteRule ^ru/?$ home-ru.html [NC,L]
   RewriteRule ^lt/faq/?$ faq-lt.html [NC,L]
   RewriteRule ^ru/faq/?$ faq-ru.html [NC,L]
-  RewriteCond %{REQUEST_URI} !^/(login|register|forgot-password|reset-password|verify-email|share|deliver|privacy|terms|faq|profile|public-profile|collections|collection|payments|admin|assets)(/|$)
+  RewriteCond %{REQUEST_URI} !^/(login|register|forgot-password|reset-password|verify-email|demo|share|deliver|privacy|terms|faq|profile|public-profile|collections|collection|payments|admin|assets)(/|$)
   RewriteRule ^[A-Za-z0-9-]+(/[A-Za-z0-9_-]+)?/?$ profile-meta.php [L]
 
   # If file or directory exists — serve it

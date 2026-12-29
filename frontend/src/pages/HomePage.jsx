@@ -332,6 +332,12 @@ function HomePage() {
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
             </form>
+            <Link
+              to="/demo"
+              className="lp-fade lp-fade-d4 inline-flex items-center gap-2 mt-3 mr-6 py-3 px-5 rounded text-sm font-semibold text-white/80 no-underline bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] transition-colors"
+            >
+              {t('home.hero.demo')}
+            </Link>
             <a
               href="#features"
               onClick={scrollToFeatures}

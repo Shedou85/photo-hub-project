@@ -23,7 +23,7 @@ const RESERVED_USERNAMES = [
     'verify-email', 'forgot-password', 'reset-password',
     'collection', 'backend', 'pixelforge', 'pricing', 'features', 'portfolio',
     'photographers', 'explore', 'search', 'legal', 'docs', 'news', 'status',
-    'signup', 'signin', 'public-profile',
+    'signup', 'signin', 'public-profile', 'demo', 'demo-gallery',
 ];
 
 // ---------------------------------------------------------------------------

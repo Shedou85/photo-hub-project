@@ -134,6 +134,7 @@ function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/demo" element={<SharePage demo />} />
       <Route path="/share/:shareId" element={<SharePage />} />
       <Route path="/deliver/:deliveryToken" element={<DeliveryPage />} />
       <Route path="/privacy" element={<PrivacyPolicyPage />} />

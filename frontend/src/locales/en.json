@@ -32,7 +32,8 @@
       "ctaBannerReady": "Ready to get started?",
       "ctaBannerBtn": "Start now",
       "ctaBannerPortfolio": "Create your first gallery and deliver photos like a pro.",
-      "ctaBannerFaq": "Still have questions? Try it free — no commitment required."
+      "ctaBannerFaq": "Still have questions? Try it free — no commitment required.",
+      "demo": "See a sample gallery"
     },
     "demo": {
       "eyebrow": "See it in action",
@@ -1138,5 +1139,17 @@
       "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in 15 minutes.",
       "other": "The account could not be deleted. Try again."
     }
+  },
+  "demo": {
+    "pageTitle": "Sample client gallery",
+    "galleryName": "Wedding day",
+    "clientName": "Sample",
+    "notice": "This is what your client sees. Choose photos and submit: nothing is saved.",
+    "register": "Create your gallery",
+    "submittedMessage_zero": "In a real gallery, you would now see which photos your client rejected.",
+    "submittedMessage_one": "In a real gallery, you would now see the {{count}} photo your client chose.",
+    "submittedMessage_other": "In a real gallery, you would now see the {{count}} photos your client chose.",
+    "backToGallery": "Back to the sample gallery",
+    "photoCredits": "Sample photos from Unsplash:"
   }
 }

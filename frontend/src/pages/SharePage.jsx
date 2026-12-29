@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { photoUrl, watermarkedPreviewUrl, shareThumbnailUrl, showSharePreview } from "../utils/photoUrl";
@@ -12,10 +12,13 @@ import { getAccentButtonStyle } from "../utils/brandingUtils";
 import SEO from "../components/SEO";
 import LinkValidUntil from "../components/LinkValidUntil";
 import GalleryCredit from "../components/GalleryCredit";
+import DemoBar from "../components/DemoBar";
+import { DEMO_CREDITS, demoCollection } from "../data/demoGallery";
 import { UNLIMITED_ACCESS } from '../constants/accessMode';
 
 
-function SharePage() {
+/** @param {boolean} [demo] - the example at /demo: the visitor's choices never leave the page */
+function SharePage({ demo = false }) {
   const { shareId } = useParams();
   const { t } = useTranslation();
 
@@ -132,6 +135,8 @@ function SharePage() {
       return next;
     });
 
+    if (demo) return;
+
     setRequestsInFlight(prev => new Set(prev).add(photoId));
 
     try {
@@ -204,6 +209,13 @@ function SharePage() {
 
   const submitSelections = async () => {
     if (isSubmitting || selectedPhotoIds.size === 0) return;
+
+    if (demo) {
+      handleCloseReviewModal();
+      setIsSubmitted(true);
+      window.scrollTo(0, 0);
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -307,6 +319,11 @@ function SharePage() {
   }, []);
 
   useEffect(() => {
+    if (demo) {
+      setCollection(demoCollection(t));
+      setLoading(false);
+      return;
+    }
     const fetchCollection = async () => {
       try {
         const headers = {};
@@ -506,9 +523,26 @@ function SharePage() {
           <h2 className="font-serif-display text-3xl text-white mb-4">
             {t('share.selectionsSubmitted')}
           </h2>
-          <p className="text-white/40 text-sm leading-relaxed">
-            {t('share.selectionsSubmittedMessage')}
+          <p className={`text-sm leading-relaxed ${demo ? 'text-white/70' : 'text-white/40'}`}>
+            {demo ? t('demo.submittedMessage', { count: nonRejectedCount }) : t('share.selectionsSubmittedMessage')}
           </p>
+          {demo && (
+            <div className="mt-8 flex flex-col items-center gap-3">
+              <Link
+                to="/register"
+                className="px-6 py-3 rounded text-sm font-semibold text-white bg-[linear-gradient(135deg,#3b82f6_0%,#6366f1_100%)] hover:opacity-90 transition-opacity"
+              >
+                {t('demo.register')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setIsSubmitted(false)}
+                className="px-4 py-3 text-sm text-white/60 hover:text-white transition-colors"
+              >
+                {t('demo.backToGallery')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -521,11 +555,12 @@ function SharePage() {
   return (
     <div className="min-h-screen bg-slate-950 font-sans">
       <SEO
-        title={collection?.name || t('share.photos')}
-        description={t('seo.shareDescription', { name: collection?.name || '' })}
-        path={`/share/${shareId}`}
+        title={demo ? t('demo.pageTitle') : collection?.name || t('share.photos')}
+        description={demo ? t('demo.notice') : t('seo.shareDescription', { name: collection?.name || '' })}
+        path={demo ? '/demo' : `/share/${shareId}`}
         noindex
       />
+      {demo && <DemoBar />}
       {/* ── Hero Section with Parallax Cover ── */}
       <div className="relative h-[65vh] sm:h-[85vh] overflow-hidden flex items-center justify-center">
         {/* Parallax background wrapper */}
@@ -758,7 +793,19 @@ function SharePage() {
         {/* ── Footer branding ── */}
         <div className="mt-20 pb-8 text-center">
           <div className="h-px w-16 bg-white/10 mx-auto mb-6" />
-          {branding?.logoUrl ? (
+          {demo ? (
+            <p className="max-w-2xl mx-auto text-xs text-white/50 leading-relaxed">
+              {t('demo.photoCredits')}{' '}
+              {DEMO_CREDITS.map((name, index) => (
+                <span key={name}>
+                  {index > 0 && ', '}
+                  <a href={`https://unsplash.com/@${name}`} target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">
+                    @{name}
+                  </a>
+                </span>
+              ))}
+            </p>
+          ) : branding?.logoUrl ? (
             <div className="flex flex-col items-center gap-3">
               <img
                 src={branding.logoUrl}

@@ -32,7 +32,8 @@
       "ctaBannerReady": "Pasiruošę pradėti?",
       "ctaBannerBtn": "Pradėti dabar",
       "ctaBannerPortfolio": "Sukurkite savo pirmą galeriją ir pristatykite nuotraukas profesionaliai.",
-      "ctaBannerFaq": "Vis dar turite klausimų? Išbandykite nemokamai — jokių įsipareigojimų."
+      "ctaBannerFaq": "Vis dar turite klausimų? Išbandykite nemokamai — jokių įsipareigojimų.",
+      "demo": "Pamatyti pavyzdinę galeriją"
     },
     "demo": {
       "eyebrow": "Pažiūrėkite kaip veikia",
@@ -1155,5 +1156,19 @@
       "TOO_MANY_ATTEMPTS": "Per daug bandymų. Bandykite po 15 minučių.",
       "other": "Paskyros ištrinti nepavyko. Bandykite dar kartą."
     }
+  },
+  "demo": {
+    "pageTitle": "Pavyzdinė kliento galerija",
+    "galleryName": "Vestuvių diena",
+    "clientName": "Pavyzdys",
+    "notice": "Taip galeriją mato jūsų klientas. Rinkitės nuotraukas ir pateikite: niekas neišsaugoma.",
+    "register": "Sukurti savo galeriją",
+    "submittedMessage_zero": "Tikroje galerijoje dabar matytumėte, kurias nuotraukas klientas atmetė.",
+    "submittedMessage_one": "Tikroje galerijoje dabar matytumėte {{count}} kliento pasirinktą nuotrauką.",
+    "submittedMessage_few": "Tikroje galerijoje dabar matytumėte {{count}} kliento pasirinktas nuotraukas.",
+    "submittedMessage_many": "Tikroje galerijoje dabar matytumėte {{count}} kliento pasirinktos nuotraukos.",
+    "submittedMessage_other": "Tikroje galerijoje dabar matytumėte {{count}} kliento pasirinktų nuotraukų.",
+    "backToGallery": "Grįžti į pavyzdinę galeriją",
+    "photoCredits": "Pavyzdinės nuotraukos iš „Unsplash“:"
   }
 }
