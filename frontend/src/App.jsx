@@ -13,7 +13,6 @@ import SessionExpiredModal from './components/SessionExpiredModal';
 import { useSaveLanguage } from './hooks/useSaveLanguage';
 import { allAddresses, parseLanguageAddress } from './utils/languageAddress';
 import { initGA, trackPageView } from './lib/analytics';
-import { initMetaPixel } from './lib/metaPixel';
 
 // Each page is its own chunk, so visitors only download the page they open
 const loadHomePage = () => import('./pages/HomePage');
@@ -89,12 +88,11 @@ function App() {
     document.documentElement.lang = i18n.language;
   }, [i18n.language]);
 
-  // Fire GA + Meta Pixel on repeat visits (user already consented)
+  // Start GA on repeat visits (user already consented)
   useEffect(() => {
     try {
       if (localStorage.getItem('cookieConsent') === 'accepted') {
         initGA();
-        initMetaPixel();
       }
     } catch { /* storage unavailable */ }
   }, []);
