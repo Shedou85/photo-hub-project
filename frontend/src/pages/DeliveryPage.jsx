@@ -196,10 +196,11 @@ function DeliveryPage() {
           </div>
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-white/50 mb-1.5">
+              <label htmlFor="gallery-password" className="block text-sm font-medium text-white/50 mb-1.5">
                 {t('delivery.passwordLabel')}
               </label>
               <input
+                id="gallery-password"
                 type="password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}

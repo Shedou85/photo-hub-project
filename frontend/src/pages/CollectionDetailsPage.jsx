@@ -875,8 +875,9 @@ function CollectionDetailsPage() {
           <h3 className="text-sm font-bold text-white/70 mb-4">{t('collection.editCollection')}</h3>
           <div className="flex flex-col gap-3">
             <div>
-              <label className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editName')}</label>
+              <label htmlFor="edit-name" className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editName')}</label>
               <input
+                id="edit-name"
                 type="text"
                 value={editName}
                 onChange={e => setEditName(e.target.value)}
@@ -884,8 +885,9 @@ function CollectionDetailsPage() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editClientName')}</label>
+              <label htmlFor="edit-client-name" className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editClientName')}</label>
               <input
+                id="edit-client-name"
                 type="text"
                 value={editClientName}
                 onChange={e => setEditClientName(e.target.value)}
@@ -893,8 +895,9 @@ function CollectionDetailsPage() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editClientEmail')}</label>
+              <label htmlFor="edit-client-email" className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editClientEmail')}</label>
               <input
+                id="edit-client-email"
                 type="email"
                 value={editClientEmail}
                 onChange={e => setEditClientEmail(e.target.value)}
@@ -906,8 +909,9 @@ function CollectionDetailsPage() {
               <ClientLanguageSelect id="edit-client-language" value={editClientLocale} onChange={setEditClientLocale} />
             </div>
             <div>
-              <label className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editSourceFolder')}</label>
+              <label htmlFor="edit-source-folder" className="text-xs font-semibold text-white/50 uppercase tracking-[0.06em] block mb-1">{t('collection.editSourceFolder')}</label>
               <input
+                id="edit-source-folder"
                 type="text"
                 value={editSourceFolder}
                 onChange={e => setEditSourceFolder(e.target.value)}

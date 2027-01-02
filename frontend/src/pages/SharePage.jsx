@@ -344,7 +344,8 @@ function SharePage({ demo = false }) {
             const body = await response.json().catch(() => ({}));
             if (body.passwordRequired) {
               setPasswordRequired(true);
-              setPasswordError(!!collectionPassword);
+              // Clearing the password below asks once more without it; that answer must not hide the error
+              if (collectionPassword) setPasswordError(true);
               setPasswordSubmitting(false);
               setCollectionPassword('');
               setShareToken(null);
@@ -458,10 +459,11 @@ function SharePage({ demo = false }) {
           </div>
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-white/50 mb-1.5">
+              <label htmlFor="gallery-password" className="block text-sm font-medium text-white/50 mb-1.5">
                 {t('share.passwordLabel')}
               </label>
               <input
+                id="gallery-password"
                 type="password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}

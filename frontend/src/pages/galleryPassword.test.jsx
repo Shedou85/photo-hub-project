@@ -30,6 +30,11 @@ it.each([
     </HelmetProvider>
   );
   await vi.waitFor(() => expect(container.querySelector('input[type=password]')).not.toBeNull());
+  await userEvent.type(container.querySelector('input[type=password]'), 'wrong{Enter}');
+  // Stays on the page, also after the answers to any further requests
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(container).toHaveTextContent('Incorrect password');
+  await userEvent.clear(container.querySelector('input[type=password]'));
   await userEvent.type(container.querySelector('input[type=password]'), 'šeima ш{Enter}');
   await vi.waitFor(() => expect(container).toHaveTextContent('Wedding Ann'));
 });
