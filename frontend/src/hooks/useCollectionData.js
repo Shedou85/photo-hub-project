@@ -91,18 +91,12 @@ export function useCollectionData(id) {
   }, [id, navigate, t]);
 
   const handleSaveEdit = useCallback(async (editData) => {
-    // Save previous state for rollback via functional updater
-    let previousCollection = null;
-    setCollection((prev) => { previousCollection = prev; return prev; });
-
     const { data, error: fetchError } = await api.patch(`/collections/${id}`, editData);
     if (!fetchError) {
       setCollection(data.collection);
       toast.success(t('collection.collectionUpdated'));
       return true;
     } else {
-      // Rollback on failure
-      setCollection(previousCollection);
       toast.error(t(fetchError === 'CLIENT_EMAIL_INVALID' ? 'collection.clientEmailInvalid' : 'collection.saveError'));
       return false;
     }

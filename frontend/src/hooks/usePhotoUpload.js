@@ -17,6 +17,8 @@ export function usePhotoUpload(id, collection, setCollection) {
   const [uploadProgress, setUploadProgress] = useState({ completed: 0, total: 0 });
   const [editedUploadProgress, setEditedUploadProgress] = useState({ completed: 0, total: 0 });
   const uploadBatchCounter = useRef(0);
+  const activeUploads = useRef(0);
+  const activeEditedUploads = useRef(0);
   const cleanupTimers = useRef([]);
 
   // Cleanup all pending timers on unmount
@@ -69,8 +71,14 @@ export function usePhotoUpload(id, collection, setCollection) {
         validFiles.forEach(({ key }) => (next[key] = "uploading"));
         return next;
       });
-      setUploadProgress({ completed: 0, total: validFiles.length });
+      // Photos added during an upload join the ones that are already going
+      const joins = activeUploads.current > 0;
+      setUploadProgress((prev) => ({
+        completed: joins ? prev.completed : 0,
+        total: (joins ? prev.total : 0) + validFiles.length,
+      }));
     }
+    activeUploads.current++;
 
     // RACE CONDITION FIX (#11): Use queue pattern instead of shared mutable index
     const queue = [...validFiles];
@@ -118,6 +126,8 @@ export function usePhotoUpload(id, collection, setCollection) {
     );
     await Promise.all(workers);
 
+    activeUploads.current--;
+
     if (autoCoverPhotoId) {
       setCollection((prev) => ({ ...prev, coverPhotoId: autoCoverPhotoId }));
     }
@@ -126,7 +136,7 @@ export function usePhotoUpload(id, collection, setCollection) {
 
     if (successCount > 0) {
       toast.success(t("collection.uploadSuccess"));
-      if (setShowUploadZone) setShowUploadZone(false);
+      if (setShowUploadZone && activeUploads.current === 0) setShowUploadZone(false);
     }
 
     const timerId = setTimeout(() => {
@@ -139,7 +149,7 @@ export function usePhotoUpload(id, collection, setCollection) {
         });
         return next;
       });
-      setUploadProgress({ completed: 0, total: 0 });
+      if (activeUploads.current === 0) setUploadProgress({ completed: 0, total: 0 });
     }, UPLOAD_STATE_CLEANUP_DELAY);
     cleanupTimers.current.push(timerId);
   }, [id, t, fetchPhotos, setCollection]);
@@ -181,8 +191,14 @@ export function usePhotoUpload(id, collection, setCollection) {
         validFiles.forEach(({ key }) => (next[key] = "uploading"));
         return next;
       });
-      setEditedUploadProgress({ completed: 0, total: validFiles.length });
+      // Photos added during an upload join the ones that are already going
+      const joins = activeEditedUploads.current > 0;
+      setEditedUploadProgress((prev) => ({
+        completed: joins ? prev.completed : 0,
+        total: (joins ? prev.total : 0) + validFiles.length,
+      }));
     }
+    activeEditedUploads.current++;
 
     // RACE CONDITION FIX: Queue pattern
     const queue = [...validFiles];
@@ -221,6 +237,8 @@ export function usePhotoUpload(id, collection, setCollection) {
     );
     await Promise.all(workers);
 
+    activeEditedUploads.current--;
+
     if (fetchEditedPhotos) await fetchEditedPhotos();
 
     if (successCount > 0) {
@@ -237,7 +255,7 @@ export function usePhotoUpload(id, collection, setCollection) {
         });
         return next;
       });
-      setEditedUploadProgress({ completed: 0, total: 0 });
+      if (activeEditedUploads.current === 0) setEditedUploadProgress({ completed: 0, total: 0 });
     }, UPLOAD_STATE_CLEANUP_DELAY);
     cleanupTimers.current.push(timerId);
   }, [id, t]);
