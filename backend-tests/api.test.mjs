@@ -857,7 +857,12 @@ test('a gallery with a password opens only with it, and closes to guessing', asy
   await addUser('locker');
   await addCollection('lock', 'locker', 'SELECTING');
   await addPhoto('Photo', 'lock1', 'lock');
-  await (await signIn('locker'))('PATCH', '/collections/lock', { password: 'Secret 1' });
+  const owner = await signIn('locker');
+  await owner('PATCH', '/collections/lock', { password: 'Secret 1' });
+  for (const wrong of ['', '  ', 5, ['x']]) {
+    const refused = await owner('PATCH', '/collections/lock', { password: wrong });
+    assert.deepEqual([refused.status, refused.json.error], [400, 'COLLECTION_PASSWORD_INVALID']);
+  }
   const password = { 'x-collection-password': 'Secret 1' };
   const client = app.browser();
 

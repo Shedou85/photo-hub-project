@@ -840,7 +840,7 @@ function HomePage() {
         {/* Bottom bar */}
         <div className="border-t border-white/[0.05] py-5 px-6">
           <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-            <p className="text-xs text-white/30">{t('home.footer.rights')}</p>
+            <p className="text-xs text-white/30">{t('home.footer.rights', { year: new Date().getFullYear() })}</p>
             <p className="text-xs text-white/30">
               {t('home.footer.madeWith')} <span className="text-red-400">♥</span> {t('home.footer.forPhotographers')}
             </p>

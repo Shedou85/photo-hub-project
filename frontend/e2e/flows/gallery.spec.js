@@ -88,6 +88,11 @@ test('an email that did not reach the client can be sent again', async ({ page, 
   await expect(page.getByText('Email sent to client@example.test')).toBeVisible();
 });
 
+test('the home page shows the current year', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText(`© ${new Date().getFullYear()} PixelForge. All rights reserved.`)).toBeVisible();
+});
+
 test('a wrong password does not sign in', async ({ page }) => {
   await signIn(page, 'wrong');
   await expect(page.getByText('Invalid email or password.')).toBeVisible();

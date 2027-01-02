@@ -566,7 +566,7 @@ paths:
                 sourceFolder: { type: [string, 'null'] }
                 lightroomPath: { type: [string, 'null'] }
                 status: { $ref: '#/components/schemas/CollectionStatus' }
-                password: { type: [string, 'null'], description: '`null` removes it' }
+                password: { type: [string, 'null'], description: '`null` removes it. Empty or only spaces: `COLLECTION_PASSWORD_INVALID`.' }
                 expiresOn: { type: [string, 'null'], format: date, description: 'Last day of the client link, in Lithuanian time. Today or later.' }
                 selectionLimit: { type: [integer, 'null'], minimum: 1 }
                 emailNotifications: { type: boolean }

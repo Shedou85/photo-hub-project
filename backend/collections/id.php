@@ -235,6 +235,12 @@ try {
         }
 
         if (array_key_exists('password', $data)) {
+            // Refused instead of read as "no password", which would open the gallery to everyone
+            if ($data['password'] !== null && (!is_string($data['password']) || trim($data['password']) === '')) {
+                http_response_code(400);
+                echo json_encode(["error" => "COLLECTION_PASSWORD_INVALID"]);
+                exit;
+            }
             $setParts[] = "`password` = ?";
             $params[] = $data['password'] !== null ? password_hash($data['password'], PASSWORD_DEFAULT) : null;
         }

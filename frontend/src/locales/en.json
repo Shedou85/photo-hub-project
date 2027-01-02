@@ -118,7 +118,7 @@
     "heroPhotoAlt": "Professional photo delivery example",
     "footer": {
       "tagline": "Professional photo delivery for modern photographers.",
-      "rights": "© 2025 PixelForge. All rights reserved.",
+      "rights": "© {{year}} PixelForge. All rights reserved.",
       "product": "Product",
       "features": "Features",
       "pricing": "Pricing",
