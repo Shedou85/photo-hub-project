@@ -9,11 +9,7 @@ photo-hub/
 ├── frontend/                        # React SPA application
 │   ├── src/
 │   │   ├── components/             # Reusable UI components
-│   │   │   ├── collection/         # Collection phase components
-│   │   │   │   ├── DraftPhase.jsx
-│   │   │   │   ├── SelectingPhase.jsx
-│   │   │   │   ├── ReviewingPhase.jsx
-│   │   │   │   ├── DeliveredPhase.jsx
+│   │   │   ├── collection/         # Collection components
 │   │   │   │   ├── PromotionalConsentModal.jsx
 │   │   │   │   ├── SortablePhotoGrid.jsx
 │   │   │   │   └── SortablePhotoItem.jsx
@@ -193,7 +189,7 @@ photo-hub/
 
 **frontend/src/components/collection/:**
 - Purpose: Collection phase-specific UI components
-- Contains: DraftPhase, SelectingPhase, ReviewingPhase, DeliveredPhase (each renders phase-specific actions and views), PromotionalConsentModal, SortablePhotoGrid/Item (drag-and-drop reorder)
+- Contains: PromotionalConsentModal, SortablePhotoGrid/Item (drag-and-drop reorder)
 
 **frontend/src/components/primitives/:**
 - Purpose: Reusable primitive UI building blocks

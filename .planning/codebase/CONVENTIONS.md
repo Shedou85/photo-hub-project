@@ -136,7 +136,6 @@ const { data, error } = await api.post(`/collections/${id}/photos`, formData);
 - Specific props preferred over spread operator
 
 **Component Organization:**
-- Phase components in `components/collection/` (DraftPhase, SelectingPhase, etc.)
 - Primitive components in `components/primitives/` (Badge, Button, Card, etc.)
 - PhotoCard uses compound pattern: `<PhotoCard.Actions>`, `<PhotoCard.Action>`
 

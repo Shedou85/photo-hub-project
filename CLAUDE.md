@@ -226,4 +226,3 @@ cd backend && composer install
 - **Admin endpoints**: Require `require_once 'auth-check.php'` (validates role=ADMIN). Actions logged via `logAuditAction()`.
 - **Photo URLs**: Use `photoUrl(storagePath)` from `utils/photoUrl.js` — never construct R2 URLs manually
 - **Rate limiting**: Applied to `/login`, `/register`, `/forgot-password` via `helpers/rate-limiter.php`
-- **Collection phase components**: `DraftPhase`, `SelectingPhase`, `ReviewingPhase`, `DeliveredPhase` in `components/collection/` — each renders phase-specific UI inside `CollectionDetailsPage`

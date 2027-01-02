@@ -264,10 +264,9 @@
 - Location: `frontend/src/layouts/ResponsiveLayout.jsx`
 - Pattern: Uses `useMediaQuery` to switch between `MainLayout` (desktop sidebar) and `MobileLayout` (bottom nav) at 768px
 
-**Collection Phase Components:**
-- Purpose: Render phase-specific UI for collection workflow
+**Collection Components:**
+- Purpose: Cards, grids, lightbox and bulk-action bars of collections
 - Location: `frontend/src/components/collection/`
-- Pattern: `DraftPhase`, `SelectingPhase`, `ReviewingPhase`, `DeliveredPhase` — each encapsulates the UI and actions for one collection status
 
 **Primitive Components:**
 - Purpose: Reusable, composable UI building blocks

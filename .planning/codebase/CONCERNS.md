@@ -15,7 +15,7 @@ The following concerns from the original 2026-02-11 audit have been **resolved**
 - ~~No E2E Tests~~ → Playwright configured with accessibility, responsive, and visual regression tests
 - ~~No File Storage Strategy~~ → Migrated to Cloudflare R2 cloud storage
 - ~~No Image Optimization~~ → Thumbnails generated on upload via GD library
-- ~~Frontend Pages Too Large~~ → CollectionDetailsPage refactored: logic extracted into hooks (useCollectionData, usePhotoUpload, usePhotoFiltering, usePhotoReorder, useLightbox) and phase components (DraftPhase, SelectingPhase, ReviewingPhase, DeliveredPhase)
+- ~~Frontend Pages Too Large~~ → CollectionDetailsPage refactored: logic extracted into hooks (useCollectionData, usePhotoUpload, usePhotoFiltering, usePhotoReorder, useLightbox)
 - ~~Collection Password Field Not Used~~ → Implemented: SharePage uses password-protected access
 - ~~No Request/Response Logging~~ → Admin audit logging implemented via `audit-logger.php` + AuditLog table
 - ~~Profile Update Doesn't Include Full User Data~~ → Profile endpoint now handles name, bio, password, websiteUrl
