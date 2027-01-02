@@ -264,10 +264,18 @@ try {
         $image = $srcImage;
     }
 
+    if (($imageInfo['mime'] ?? '') === 'image/jpeg') {
+        $original = fopen('php://memory', 'r+b');
+        fwrite($original, $imageData);
+        rewind($original);
+        $image = turnUpright($image, $original);
+        fclose($original);
+    }
+
     // -------------------------------------------------------------------------
     // Apply watermark overlay.
     // -------------------------------------------------------------------------
-    applyWatermark($image, $newWidth, $newHeight);
+    applyWatermark($image, imagesx($image), imagesy($image));
 
     // -------------------------------------------------------------------------
     // Write watermarked JPEG to a temporary file.

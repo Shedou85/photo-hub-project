@@ -85,6 +85,35 @@ function ensureImageMemory(int $width, int $height): bool {
 }
 
 /**
+ * Turn and mirror a decoded JPEG as its EXIF orientation says. GD drops EXIF, so it has to be baked
+ * into the pixels. Cheaper on an image that is already resized.
+ *
+ * @param string|resource $jpeg  Path or stream of the original JPEG
+ */
+function turnUpright(GdImage $image, $jpeg): GdImage {
+    if (!function_exists('exif_read_data')) {
+        return $image;
+    }
+    $exif = @exif_read_data($jpeg);
+    $orientation = $exif['Orientation'] ?? 1;
+    if (!is_int($orientation)) {
+        return $image; // A damaged tag can be read as an array
+    }
+
+    if (in_array($orientation, [2, 4, 5, 7], true)) {
+        imageflip($image, IMG_FLIP_HORIZONTAL);
+    }
+    // Counterclockwise, after the mirroring
+    $angle = [3 => 180, 4 => 180, 5 => 90, 6 => -90, 7 => -90, 8 => 90][$orientation] ?? 0;
+    $turned = $angle !== 0 ? imagerotate($image, $angle, 0) : false;
+    if ($turned === false) {
+        return $image;
+    }
+    imagedestroy($image);
+    return $turned;
+}
+
+/**
  * Generate a JPEG thumbnail (400px wide by default) and save to a temp file.
  *
  * Supports JPEG, PNG, and WebP source images. If WebP is not supported by the
@@ -187,15 +216,8 @@ function generateThumbnail($sourcePath, $mimeType, int $maxWidth = 400) {
         return null;
     }
 
-    // GD drops EXIF, so bake the camera orientation into the pixels
-    if ($mimeType === 'image/jpeg' && function_exists('exif_read_data')) {
-        $exif = @exif_read_data($sourcePath);
-        $angle = [3 => 180, 6 => -90, 8 => 90][$exif['Orientation'] ?? 1] ?? 0;
-        $rotated = $angle !== 0 ? imagerotate($thumbImage, $angle, 0) : false;
-        if ($rotated !== false) {
-            imagedestroy($thumbImage);
-            $thumbImage = $rotated;
-        }
+    if ($mimeType === 'image/jpeg') {
+        $thumbImage = turnUpright($thumbImage, $sourcePath);
     }
 
     // Save as JPEG to a temp file (quality 85)

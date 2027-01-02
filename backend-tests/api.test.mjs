@@ -960,3 +960,59 @@ test('each photo downloaded by itself counts, and the same one again in the same
   const stats = await (await signIn('singles'))('GET', '/collections/single/stats');
   assert.equal(stats.json.totalDownloads, 4, stats.text);
 });
+
+test('thumbnails, web size photos and previews are turned the way the camera says', async () => {
+  // Colours of the corners of the stored photo, and where they belong for each EXIF orientation:
+  // top left, top right, bottom left, bottom right
+  const upright = {
+    1: 'RGBW', 2: 'GRWB', 3: 'WBGR', 4: 'BWRG', 5: 'RBGW', 6: 'BRWG', 7: 'WGBR', 8: 'GWRB',
+  };
+  await addUser('turner');
+  await addCollection('turn', 'turner', 'SELECTING');
+  for (const [orientation, corners] of Object.entries(upright)) {
+    const id = `turn${orientation}`;
+    const [key] = await addPhoto('Photo', id, 'turn');
+    const made = JSON.parse(await app.runCode(`<?php
+      require '/app/helpers/web-size.php';
+      $image = imagecreatetruecolor(2400, 1200);
+      foreach ([[0, 0, 0xFF0000], [1200, 0, 0x00FF00], [0, 600, 0x0000FF], [1200, 600, 0xFFFFFF]] as [$x, $y, $colour]) {
+        imagefilledrectangle($image, $x, $y, $x + 1199, $y + 599, $colour);
+      }
+      $file = '/r2/' . str_replace('/', '~', '${key}');
+      imagejpeg($image, $file, 95);
+      $exif = "Exif\\0\\0MM\\0*" . pack('NnnnNnnN', 8, 1, 0x0112, 3, 1, ${orientation}, 0, 0);
+      file_put_contents($file, substr_replace(file_get_contents($file), "\\xFF\\xE1" . pack('n', strlen($exif) + 2) . $exif, 2, 0));
+      echo json_encode([generateThumbnail($file, 'image/jpeg'), makeWebSizePhoto($file)]);`));
+    assert.equal((await app.browser()('GET', `/share/shareturn/preview/${id}`)).status, 200);
+    made.push(`/r2/collections~turn~watermarked~${id}_wm_full.jpg`);
+
+    const seen = JSON.parse(await app.runCode(`<?php
+      echo json_encode(array_map(function ($file) {
+        $image = imagecreatefromjpeg($file);
+        [$w, $h] = [imagesx($image), imagesy($image)];
+        $corners = '';
+        foreach ([[10, 10], [$w - 10, 10], [10, $h - 10], [$w - 10, $h - 10]] as [$x, $y]) {
+          $colour = imagecolorat($image, $x, $y);
+          $bright = [$colour >> 16 > 128, ($colour >> 8 & 255) > 128, ($colour & 255) > 128];
+          $corners .= ['100' => 'R', '010' => 'G', '001' => 'B', '111' => 'W'][implode('', array_map('intval', $bright))] ?? '?';
+        }
+        return $corners . ($w > $h ? ' wide' : ' tall');
+      }, ${JSON.stringify(made)}));`));
+    const expected = `${corners} ${orientation >= 5 ? 'tall' : 'wide'}`;
+    assert.deepEqual(seen, [expected, expected, expected], `orientation ${orientation}`);
+  }
+});
+
+test('a photo with a damaged orientation tag still gets a thumbnail', async () => {
+  // Two values in the tag instead of one, which PHP reads as an array
+  const size = await app.runCode(`<?php
+    require '/app/utils.php';
+    imagejpeg(imagecreatetruecolor(800, 400), '/tmp/damaged.jpg');
+    $exif = "Exif\\0\\0MM\\0*" . pack('NnnnNnnN', 8, 1, 0x0112, 3, 2, 6, 6, 0);
+    file_put_contents('/tmp/damaged.jpg', substr_replace(file_get_contents('/tmp/damaged.jpg'), "\\xFF\\xE1" . pack('n', strlen($exif) + 2) . $exif, 2, 0));
+    echo is_array(exif_read_data('/tmp/damaged.jpg')['Orientation']) ? 'array ' : 'number ';
+    $thumb = generateThumbnail('/tmp/damaged.jpg', 'image/jpeg');
+    echo implode('x', array_slice(getimagesize($thumb), 0, 2));
+    unlink($thumb);`);
+  assert.equal(size, 'array 400x200');
+});
