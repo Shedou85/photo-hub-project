@@ -291,6 +291,7 @@
     "clientLanguageLabel": "Language of emails to the client",
     "clientNamePlaceholder": "e.g. John Smith",
     "clientEmailPlaceholder": "e.g. john@example.com",
+    "clientEmailHint": "The client gets an email with the link when you send the gallery. You can turn emails off on the collection page.",
     "optional": "optional",
     "createBtn": "Create Collection",
     "empty": "You have no collections.",
@@ -387,7 +388,8 @@
     "copyName": "{{name}} (copy)",
     "copyHint": "The new collection will have the same settings. Photos, client, password and link date are not copied.",
     "copyLimit": "Selection limit: {{limit}}",
-    "copyNotifications": "Email notifications: on"
+    "copyNotifications": "Email notifications: on",
+    "copyNotificationsOff": "Email notifications: off"
   },
   "collection": {
     "loading": "Loading collection details...",

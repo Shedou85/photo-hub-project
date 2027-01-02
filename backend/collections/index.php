@@ -158,8 +158,9 @@ try {
             exit;
         }
 
+        // Emails are on from the start. A collection for the public profile has nobody to write to.
+        $settings = ['selectionLimit' => null, 'emailNotifications' => $isPortfolioOnly ? 0 : 1];
         // Settings of another collection. Its client, password, dates, folders and photos stay behind.
-        $settings = ['selectionLimit' => null, 'emailNotifications' => 0];
         if (isset($data['copySettingsFrom']) && !$isPortfolioOnly) {
             $stmt = $pdo->prepare("SELECT selectionLimit, emailNotifications FROM `Collection` WHERE id = ? AND userId = ? LIMIT 1");
             $stmt->execute([$data['copySettingsFrom'], $userId]);

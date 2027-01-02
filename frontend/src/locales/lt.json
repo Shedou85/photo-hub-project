@@ -291,6 +291,7 @@
     "clientLanguageLabel": "Laiškų klientui kalba",
     "clientNamePlaceholder": "pvz. Jonas Jonaitis",
     "clientEmailPlaceholder": "pvz. jonas@pavyzdys.lt",
+    "clientEmailHint": "Klientas gaus laišką su nuoroda, kai išsiųsite galeriją. Laiškus galima išjungti kolekcijos puslapyje.",
     "optional": "neprivaloma",
     "createBtn": "Sukurti kolekciją",
     "empty": "Jūs neturite jokių kolekcijų.",
@@ -407,7 +408,8 @@
     "copyName": "{{name}} (kopija)",
     "copyHint": "Nauja kolekcija bus su tais pačiais nustatymais. Nuotraukos, klientas, slaptažodis ir nuorodos data nekopijuojami.",
     "copyLimit": "Pasirinkimų limitas: {{limit}}",
-    "copyNotifications": "Pranešimai el. paštu: įjungti"
+    "copyNotifications": "Pranešimai el. paštu: įjungti",
+    "copyNotificationsOff": "Pranešimai el. paštu: išjungti"
   },
   "collection": {
     "loading": "Kraunama kolekcija...",

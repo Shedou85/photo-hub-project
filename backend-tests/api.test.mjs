@@ -424,6 +424,20 @@ test('browser errors reach the log as one line without secret addresses', async 
   assert.equal((await read()).trim().split('\n').length, 9);
 });
 
+test('emails are on in a new collection, except for the public profile or a copy of one where they are off', async () => {
+  await addUser('mailer');
+  await addCollection('quiet', 'mailer', 'DRAFT', { emailNotifications: 0 });
+  const call = await signIn('mailer');
+  const emailsOf = async (body) => {
+    const { json } = await call('POST', '/collections', { name: 'New', ...body });
+    const [row] = await app.sql(`SELECT emailNotifications FROM Collection WHERE id = '${json.collection.id}'`);
+    return Number(row.emailNotifications);
+  };
+  assert.equal(await emailsOf({}), 1);
+  assert.equal(await emailsOf({ isPortfolioOnly: true }), 0);
+  assert.equal(await emailsOf({ copySettingsFrom: 'quiet' }), 0);
+});
+
 test('a copied collection gets the settings but nothing about the client', async () => {
   await addUser('copier');
   await addUser('stranger');

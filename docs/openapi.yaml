@@ -472,6 +472,9 @@ paths:
     post:
       tags: [Collections]
       summary: Create a collection
+      description: |
+        Emails (`emailNotifications`) are on in a new collection, unless it is for the public profile only or
+        `copySettingsFrom` names a collection where they are off. Paid mode: on only with the PRO plan.
       security: [{ session: [], csrf: [] }]
       requestBody:
         required: true

@@ -21,6 +21,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
   const [clientLocale, setClientLocale] = useState(copyFrom?.clientLocale || i18n.resolvedLanguage);
   const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef(null);
+  const sendsEmails = !copyFrom || isOn(copyFrom.emailNotifications); // the server decides the same way
 
   // Typing replaces the suggested name of a copy
   useEffect(() => nameRef.current.select(), []);
@@ -88,7 +89,7 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
               <p className="m-0 text-sm text-white/70">
                 {t('collections.copyHint')}
                 {!isReady && copyFrom.selectionLimit && <><br />{t('collections.copyLimit', { limit: copyFrom.selectionLimit })}</>}
-                {!isReady && isOn(copyFrom.emailNotifications) && <><br />{t('collections.copyNotifications')}</>}
+                {!isReady && <><br />{t(sendsEmails ? 'collections.copyNotifications' : 'collections.copyNotificationsOff')}</>}
               </p>
             )}
             <fieldset className="border-0 p-0 m-0 space-y-2">
@@ -153,7 +154,11 @@ function CreateCollectionModal({ onClose, onSubmit, disabled = false, initialRea
                 onChange={(e) => setClientEmail(e.target.value)}
                 className="w-full py-2.5 px-4 text-sm text-white bg-white/[0.06] border border-white/[0.12] focus:border-indigo-500/70 focus:bg-white/[0.08] focus:ring-2 focus:ring-indigo-500/20 rounded-lg outline-none transition-all duration-150 placeholder:text-white/20"
                 placeholder={t('collections.clientEmailPlaceholder')}
+                aria-describedby={sendsEmails ? 'modal-client-email-hint' : undefined}
               />
+              {sendsEmails && (
+                <p id="modal-client-email-hint" className="m-0 mt-1.5 text-xs text-white/50">{t('collections.clientEmailHint')}</p>
+              )}
             </div>
             <div>
               <label htmlFor="modal-client-language" className="block mb-1.5 text-sm font-semibold text-white/60">
