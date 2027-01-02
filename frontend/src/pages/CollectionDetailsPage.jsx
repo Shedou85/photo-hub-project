@@ -21,7 +21,7 @@ import { useLightbox } from '../hooks/useLightbox';
 import { usePhotoFiltering } from '../hooks/usePhotoFiltering';
 import { usePhotoReorder } from '../hooks/usePhotoReorder';
 import { useImageLoadingSet } from '../hooks/useImageLoading';
-import { generateCopyScript } from '../utils/copyScript';
+import { downloadCopyScript, isWindows } from '../utils/copyScript';
 import { photoUrl } from '../utils/photoUrl';
 
 
@@ -89,6 +89,7 @@ function CollectionDetailsPage() {
   const [editClientLocale, setEditClientLocale] = useState('');
   const [editSourceFolder, setEditSourceFolder] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [showCopyHelp, setShowCopyHelp] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [showPasswordInput, setShowPasswordInput] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -199,11 +200,14 @@ function CollectionDetailsPage() {
     }
   };
 
+  // A photo marked as rejected also counts as labelled, but it is not wanted
+  const photosToCopy = photos.filter(p => selectedPhotoIds.has(p.id) && photoLabelMap.get(p.id) !== 'REJECTED');
+
   const handleCopySelectedPhotos = () => {
-    if (!collection.sourceFolder || selectedPhotoIds.size === 0) return;
-    const selected = photos.filter(p => selectedPhotoIds.has(p.id));
-    generateCopyScript(collection.sourceFolder, selected, collection.name);
-    toast.success(t('collection.copySelectedSuccess', { count: selected.length }));
+    if (!collection.sourceFolder || photosToCopy.length === 0) return;
+    downloadCopyScript(collection.sourceFolder, photosToCopy, collection.name);
+    setShowCopyHelp(true);
+    toast.success(t('collection.copySelectedSuccess', { count: photosToCopy.length }));
   };
 
   const handleSaveEdit = async () => {
@@ -591,7 +595,7 @@ function CollectionDetailsPage() {
                   <Button
                     variant="secondary"
                     onClick={user?.plan === 'PRO' ? handleCopySelectedPhotos : undefined}
-                    disabled={user?.plan !== 'PRO' || !collection.sourceFolder || selectedPhotoIds.size === 0}
+                    disabled={user?.plan !== 'PRO' || !collection.sourceFolder || photosToCopy.length === 0}
                     title={user?.plan !== 'PRO' ? t('collection.copySelectedProOnly') : undefined}
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -617,7 +621,10 @@ function CollectionDetailsPage() {
                 {editedPhotos.length === 0 && (
                   <p className="text-white/50 text-xs m-0">{t('collection.markAsDeliveredHint')}</p>
                 )}
-                {selectedPhotoIds.size > 0 && !collection.sourceFolder && (
+                {showCopyHelp && (
+                  <p className="text-white/70 text-sm m-0 max-w-lg">{t(isWindows() ? 'collection.copyHelpWindows' : 'collection.copyHelpMac')}</p>
+                )}
+                {photosToCopy.length > 0 && !collection.sourceFolder && (
                   <p className="text-amber-400/80 text-xs m-0">{t('collection.setSourceFolderHint')}</p>
                 )}
               </div>
