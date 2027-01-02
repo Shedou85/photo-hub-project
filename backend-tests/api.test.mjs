@@ -939,3 +939,24 @@ test('a gallery password can have any letters and signs', async () => {
     }
   }
 });
+
+test('each photo downloaded by itself counts, and the same one again in the same hour does not', async () => {
+  await addUser('singles');
+  await addCollection('single', 'singles', 'DELIVERED', { deliveryToken: 'singletoken' });
+  for (const id of ['single1', 'single2', 'single3']) await addPhoto('EditedPhoto', id, 'single');
+  await app.clearRateLimits();
+  const client = app.browser();
+  await client('GET', '/deliver/singletoken'); // Gets the session cookie
+  const hour = () => new Date().getUTCHours();
+  const startedAt = hour();
+  for (const id of ['single1', 'single2', 'single3', 'single1']) {
+    assert.equal((await client('GET', `/deliver/singletoken/photo/${id}`)).status, 200);
+  }
+  assert.equal((await client('GET', '/deliver/singletoken/zip')).status, 200);
+
+  const rows = await app.sql("SELECT downloadType, photoId FROM Download WHERE collectionId = 'single'");
+  if (hour() !== startedAt) return; // The hour changed meanwhile, so the repeated photo may count
+  assert.deepEqual(rows.map((row) => row.photoId ?? row.downloadType).sort(), ['ZIP', 'single1', 'single2', 'single3']);
+  const stats = await (await signIn('singles'))('GET', '/collections/single/stats');
+  assert.equal(stats.json.totalDownloads, 4, stats.text);
+});

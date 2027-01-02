@@ -3,7 +3,7 @@
  * Download tracking helper with session-based deduplication.
  *
  * Tracks download events in the Download table. Uses a composite UNIQUE key
- * (collectionId, downloadType, sessionId, downloadedAt) to prevent double-counting
+ * (collectionId, downloadType, sessionId, downloadedAt, photoId) to prevent double-counting
  * from browser resume requests within the same hour.
  *
  * Usage (in download endpoints):
@@ -29,7 +29,7 @@ function trackDownload($pdo, $collectionId, $downloadType, $photoId = null) {
     $sessionId = session_id();
 
     // Bucket timestamp to nearest hour for deduplication window
-    // Same session + same collection + same type + same hour = duplicate
+    // Same session + same collection + same type + same photo + same hour = duplicate
     $bucketedTime = date('Y-m-d H:00:00', time());
 
     try {

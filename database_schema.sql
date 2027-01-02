@@ -227,7 +227,7 @@ CREATE TABLE `Download` (
   KEY `Download_collectionId_idx` (`collectionId`),
   KEY `Download_photoId_idx` (`photoId`),
   KEY `Download_collectionId_downloadedAt_idx` (`collectionId`, `downloadedAt`),
-  UNIQUE KEY `Download_deduplication_key` (`collectionId`, `downloadType`, `sessionId`, `downloadedAt`)
+  UNIQUE KEY `Download_deduplication_key` (`collectionId`, `downloadType`, `sessionId`, `downloadedAt`, `photoId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
