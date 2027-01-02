@@ -370,7 +370,14 @@ function DeliveryPage() {
                 </svg>
                 {t('delivery.downloadAllAsZip')}
               </button>
-              <p className="text-xs text-white/30 mt-3">{t('delivery.downloadHint')}</p>
+              <p className="text-xs text-white/50 mt-3">{t('delivery.downloadHint')}</p>
+              <button
+                onClick={() => downloadAllAsZip(deliveryToken, { webSize: true })}
+                className="mt-5 inline-flex items-center px-6 py-3 rounded-xl text-sm font-semibold bg-white/[0.06] text-white/70 border border-white/10 hover:bg-white/[0.1] transition-colors"
+              >
+                {t('delivery.downloadWebSize')}
+              </button>
+              <p className="text-xs text-white/50 mt-3">{t('delivery.downloadWebSizeHint')}</p>
             </div>
           )}
           <LinkValidUntil date={collection.expiresOn} className="text-sm text-white/70 mt-4 mb-0" />

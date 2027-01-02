@@ -38,9 +38,10 @@ export function downloadPhoto(deliveryToken, photoId, filename) {
  * Trigger ZIP download of all photos via server endpoint.
  *
  * @param {string} deliveryToken - Collection delivery token
+ * @param {{ webSize?: boolean }} [options] - webSize: smaller photos for phones and social media
  */
-export function downloadAllAsZip(deliveryToken) {
-  const downloadUrl = `${API_BASE_URL}/deliver/${deliveryToken}/zip`;
+export function downloadAllAsZip(deliveryToken, { webSize = false } = {}) {
+  const downloadUrl = `${API_BASE_URL}/deliver/${deliveryToken}/zip${webSize ? '?size=web' : ''}`;
 
   const link = document.createElement('a');
   link.href = downloadUrl;

@@ -557,3 +557,69 @@ test('a collection delivered by an admin has a working client link', async () =>
   assert.equal(rows[1].deliveryToken, 'keepthistoken');
   assert.equal((await app.browser()('GET', `/deliver/${rows[0].deliveryToken}`)).status, 200);
 });
+
+test('the ZIP can have photos in web size, and full size stays the default', async () => {
+  await addUser('websize');
+  await addCollection('webc', 'websize', 'DELIVERED', { name: 'Jūra', deliveryToken: 'webtoken' });
+  const put = async (id, filename, ...image) => {
+    const [key] = await addPhoto('EditedPhoto', id, 'webc', filename);
+    await app.putImage(key, ...image);
+    return key;
+  };
+  await put('web1', 'a-wide.jpg', 3000, 1500);
+  await put('web2', 'b-tall.jpg', 1500, 3000);
+  await put('web3', 'c-small.png', 800, 600, 'png');
+  await put('web4', 'd.jpg', 2500, 2500);
+  await put('web5', 'd.png', 2500, 2500, 'png');
+  app.putText(await put('web6', 'e-broken.jpg', 10, 10), 'not an image');
+  app.takeZipSizes();
+  const open = app.browser();
+
+  const full = await open('GET', '/deliver/webtoken/zip');
+  assert.equal(full.status, 200);
+  assert.deepEqual(app.takeZipSizes(), [
+    'a-wide.jpg 3000x1500 image/jpeg', 'b-tall.jpg 1500x3000 image/jpeg', 'c-small.png 800x600 image/png',
+    'd.jpg 2500x2500 image/jpeg', 'd.png 2500x2500 image/png', 'e-broken.jpg no image',
+  ]);
+
+  // The long side is limited, a small photo stays as it is, and one that cannot be resized is sent in full
+  const web = await open('GET', '/deliver/webtoken/zip?size=web');
+  assert.match(web.headers['content-disposition'][0], /filename\*=UTF-8''J%C5%ABra%20%28web%29\.zip/);
+  assert.deepEqual(app.takeZipSizes(), [
+    'a-wide.jpg 2048x1024 image/jpeg', 'b-tall.jpg 1024x2048 image/jpeg', 'c-small.png 800x600 image/png',
+    'd.jpg 2048x2048 image/jpeg', 'd (2).jpg 2048x2048 image/jpeg', 'e-broken.jpg no image',
+  ]);
+  assert.equal(await app.runCode("<?php echo count(glob(sys_get_temp_dir() . '/web_*')) + count(glob(sys_get_temp_dir() . '/thumb_*'));"), '0');
+});
+
+test('a web size photo keeps its RGB colour profile and its orientation', async () => {
+  const make = (space, orientation) => app.runCode(`<?php
+    require '/app/helpers/web-size.php';
+    imagejpeg(imagecreatetruecolor(3000, 1500), '/tmp/src.jpg');
+    $icc = "ICC_PROFILE\\0\\1\\1" . str_repeat('x', 16) . '${space}' . str_repeat('y', 40);
+    $exif = "Exif\\0\\0MM\\0*" . pack('NnnnNnnN', 8, 1, 0x0112, 3, 1, ${orientation}, 0, 0);
+    $parts = "\\xFF\\xE1" . pack('n', strlen($exif) + 2) . $exif . "\\xFF\\xE2" . pack('n', strlen($icc) + 2) . $icc;
+    file_put_contents('/tmp/src.jpg', substr_replace(file_get_contents('/tmp/src.jpg'), $parts, 2, 0));
+    $small = makeWebSizePhoto('/tmp/src.jpg');
+    getimagesize($small, $info);
+    $size = getimagesize($small);
+    echo json_encode([$size[0], $size[1], ($info['APP2'] ?? '') === $icc, imagecreatefromjpeg($small) !== false, function_exists('exif_read_data')]);
+    unlink($small);`);
+  const [width, height, hasProfile, opens, hasExif] = JSON.parse(await make('RGB ', 6));
+  assert.deepEqual([width, height], hasExif ? [1024, 2048] : [2048, 1024]);
+  assert.ok(hasProfile && opens);
+  assert.deepEqual(JSON.parse(await make('CMYK', 1)).slice(0, 4), [2048, 1024, false, true]);
+});
+
+test('web size ZIPs have a lower limit than full size ones', async () => {
+  await addUser('ziplimit');
+  await addCollection('limitc', 'ziplimit', 'DELIVERED', { deliveryToken: 'limittoken' });
+  await addPhoto('EditedPhoto', 'limit1', 'limitc');
+  await app.clearRateLimits();
+  const open = app.browser();
+  const statuses = [];
+  for (let i = 0; i < 5; i++) statuses.push((await open('GET', '/deliver/limittoken/zip?size=web')).status);
+  assert.deepEqual(statuses, [200, 200, 200, 200, 429]);
+  assert.equal((await open('GET', '/deliver/limittoken/zip')).status, 200);
+  await app.clearRateLimits();
+});

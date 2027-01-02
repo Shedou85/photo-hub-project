@@ -54,7 +54,11 @@ namespace ZipStream;
 enum CompressionMethod { case STORE; }
 class ZipStream {
     function __construct(...$options) {}
-    function addFileFromStream($fileName, $stream) { echo "[$fileName]"; }
+    function addFileFromStream($fileName, $stream) {
+        $size = @getimagesizefromstring(stream_get_contents($stream));
+        file_put_contents('/zip-sizes.txt', $fileName . ' ' . ($size ? "$size[0]x$size[1] $size[mime]" : 'no image') . "\\n", FILE_APPEND);
+        echo "[$fileName]";
+    }
     function addFile($fileName, $data) { echo "[$fileName: $data]"; }
     function finish() {}
 }`;
@@ -186,6 +190,15 @@ export async function startBackend() {
     runFile: (name) => runFile(`/app/${name}`),
     passwordHash: (password) => runCode(`<?php echo password_hash('${password}', PASSWORD_BCRYPT, ['cost' => 4]);`),
     putJpeg: (key) => runCode(`<?php $i = imagecreatetruecolor(900, 600); imagejpeg($i, '${file(key)}');`),
+    putImage: (key, width, height, type = 'jpeg') => runCode(`<?php $i = imagecreatetruecolor(${width}, ${height}); image${type}($i, '${file(key)}');`),
+    putText: (key, text) => php.writeFile(file(key), text),
+    /** Name, pixel size and type of every photo put in a ZIP since the last call. */
+    takeZipSizes: () => {
+      if (!php.fileExists('/zip-sizes.txt')) return [];
+      const lines = php.readFileAsText('/zip-sizes.txt').trim().split('\n');
+      php.unlink('/zip-sizes.txt');
+      return lines;
+    },
     clearRateLimits: () => runCode("<?php array_map('unlink', glob(sys_get_temp_dir() . '/photohub_ratelimit/*'));"),
     /** Emails sent since the last call. */
     takeMails: () => {

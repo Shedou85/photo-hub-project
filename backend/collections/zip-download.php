@@ -2,9 +2,10 @@
 /**
  * Streaming ZIP download endpoint for delivery tokens.
  *
- * Route: GET /deliver/{deliveryToken}/zip
+ * Route: GET /deliver/{deliveryToken}/zip[?size=web]
  * Auth: Public — delivery token verification
- * Returns: ZIP file stream containing all edited photos for the collection
+ * Returns: ZIP file stream containing all edited photos for the collection,
+ *          in full size or (size=web) made smaller for phones and social media
  */
 
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -13,6 +14,7 @@ require_once __DIR__ . '/../helpers/download-tracker.php';
 require_once __DIR__ . '/../helpers/rate-limiter.php';
 require_once __DIR__ . '/../helpers/r2.php';
 require_once __DIR__ . '/../utils.php';
+require_once __DIR__ . '/../helpers/web-size.php';
 
 use ZipStream\ZipStream;
 use ZipStream\CompressionMethod;
@@ -40,7 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 // Rate limit: 10 ZIP downloads per 15 minutes per IP
 $clientIp = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-if (!checkRateLimit('zip_dl:' . $clientIp, 10, 900)) {
+$isWebSize = ($_GET['size'] ?? '') === 'web';
+// Resizing keeps the server busy for long, so web size also has a lower limit of its own
+if (!checkRateLimit('zip_dl:' . $clientIp, 10, 900) || ($isWebSize && !checkRateLimit('zip_web:' . $clientIp, 4, 900))) {
     http_response_code(429);
     echo json_encode(['error' => 'Too many download requests. Please try again later.']);
     exit;
@@ -140,7 +144,7 @@ try {
 
     // The full name for current browsers, and a plain ASCII one for old ones
     $zipFilename = trim(preg_replace('#[\x00-\x1F\x7F/\\\\:*?"<>|]+#u', ' ', $collectionName) ?? '');
-    $zipFilename = ($zipFilename !== '' ? $zipFilename : 'collection') . '.zip';
+    $zipFilename = ($zipFilename !== '' ? $zipFilename : 'collection') . ($isWebSize ? ' (web)' : '') . '.zip';
     $asciiFilename = preg_replace('/[^A-Za-z0-9_\-. ]/', '', $zipFilename);
     if ($asciiFilename === '.zip') {
         $asciiFilename = 'collection.zip';
@@ -169,6 +173,9 @@ try {
     $missing = [];
     foreach ($photos as $photo) {
         set_time_limit(180); // The limit is per photo, so a large collection is not cut off
+        if ($isWebSize && connection_aborted()) {
+            exit; // Do not resize the rest for a client who has left
+        }
         $objectKey = $photo['storagePath'];
 
         // Two photos can have the same name; "IMG.jpg" and "img.jpg" clash on Windows too
@@ -176,29 +183,56 @@ try {
         $dot = strrpos($original, '.');
         $base = $dot ? substr($original, 0, $dot) : $original;
         $extension = $dot ? substr($original, $dot) : '';
-        $name = $original;
-        for ($n = 2; isset($usedNames[mb_strtolower($name)]); $n++) {
-            $name = "{$base} ({$n}){$extension}";
-        }
-        $usedNames[mb_strtolower($name)] = true;
+        $freeName = function (string $extension) use ($base, &$usedNames): string {
+            $name = $base . $extension;
+            for ($n = 2; isset($usedNames[mb_strtolower($name)]); $n++) {
+                $name = "{$base} ({$n}){$extension}";
+            }
+            $usedNames[mb_strtolower($name)] = true;
+            return $name;
+        };
 
         if (empty($objectKey)) {
             error_log("ZIP download: Empty storagePath for photo {$photo['id']}, skipping");
-            $missing[] = $name;
+            $missing[] = $freeName($extension);
             continue;
         }
 
+        $name = null;
+        $tempFiles = [];
         try {
-            $stream = r2GetStream($objectKey);
+            $stream = r2GetStream($objectKey)->detach();
+            if ($isWebSize) {
+                $source = tempnam(sys_get_temp_dir(), 'web_');
+                if ($source === false) {
+                    throw new \RuntimeException('No temp file');
+                }
+                $tempFiles[] = $source;
+                if (file_put_contents($source, $stream) === false) {
+                    throw new \RuntimeException('Temp file could not be written');
+                }
+                $small = makeWebSizePhoto($source);
+                if ($small !== null) {
+                    $tempFiles[] = $small;
+                    $extension = preg_match('/^\.jpe?g$/i', $extension) ? $extension : '.jpg';
+                }
+                $stream = fopen($small ?? $source, 'rb');
+                if ($stream === false) {
+                    throw new \RuntimeException('Temp file could not be read');
+                }
+            }
+            $name = $freeName($extension);
             $zip->addFileFromStream(
                 fileName: $name,
-                stream: $stream->detach()
+                stream: $stream
             );
             $filesAdded++;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             error_log("ZIP download: Failed to add {$photo['filename']} (key: {$objectKey}): " . $e->getMessage());
-            $missing[] = $name;
+            $missing[] = $name ?? $freeName($extension);
             // Continue adding remaining files
+        } finally {
+            array_map('unlink', $tempFiles);
         }
     }
 

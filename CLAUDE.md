@@ -174,7 +174,7 @@ cd backend && composer install
 | **Collections** | CRUD `/collections`, `/collections/{id}` | `_collections/` |
 | **Photos** | `/collections/{id}/photos`, `/collections/{id}/photos/delete` (POST, several at once), `/collections/{id}/edited`, `/collections/{id}/cover`, `/collections/{id}/reorder` (PRO) | `_collections/` |
 | **Selections** | `/collections/{id}/selections` | `_collections/` |
-| **Delivery** | `/collections/{id}/delivery`, `/deliver/{token}`, `/deliver/{token}/zip`, `/deliver/{token}/photo/{id}` | `_collections/` |
+| **Delivery** | `/collections/{id}/delivery`, `/deliver/{token}`, `/deliver/{token}/zip` (`?size=web` for smaller photos), `/deliver/{token}/photo/{id}` | `_collections/` |
 | **Share** | `/share/{shareId}`, `/share/{shareId}/selections`, `/share/{shareId}/preview/{id}` (watermarked, PRO) | `_collections/` |
 | **Promotional** | `/collections/{id}/promotional`, `/promotional` (public) | `_collections/` |
 | **Admin** | `/admin/stats`, `/admin/users`, `/admin/collections`, `/admin/audit-log`, `/admin/download-stats` | `admin/` |
