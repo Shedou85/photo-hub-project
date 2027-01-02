@@ -664,3 +664,278 @@ test('archiving closes the client link, and restoring opens it without an email'
   const restored = await call('PATCH', '/collections/arch1', { status: 'DOWNLOADED' });
   assert.equal(restored.json.collection.status, 'DOWNLOADED');
 });
+
+test('a new account works after its email is confirmed, until it signs out', async () => {
+  await app.clearRateLimits();
+  app.takeMails();
+  const visitor = app.browser();
+  const account = { email: 'newcomer@example.test', password: PASSWORD, locale: 'lt' };
+  assert.equal((await visitor('POST', '/register', { ...account, password: 'short' })).status, 400);
+  assert.equal((await visitor('POST', '/register', { ...account, email: 'newcomer' })).status, 400);
+  assert.equal((await visitor('POST', '/register', account)).json.emailSent, true);
+  assert.equal((await visitor('POST', '/register', account)).status, 409);
+
+  const [mail] = app.takeMails();
+  assert.equal(mail.to, account.email);
+  const [, token] = mail.text.match(/verify-email\?token=([0-9a-f]{64})/);
+  const [{ emailVerificationToken }] = await app.sql(`SELECT emailVerificationToken FROM User WHERE email = '${account.email}'`);
+  assert.notEqual(emailVerificationToken, token, 'only a hash is stored');
+
+  assert.equal((await visitor('POST', '/login', account)).json.error, 'email_not_verified');
+  assert.equal((await visitor('GET', `/verify-email?token=${'0'.repeat(64)}`)).status, 400);
+  assert.equal((await visitor('GET', `/verify-email?token=${token}`)).status, 200);
+  assert.equal((await visitor('GET', `/verify-email?token=${token}`)).status, 400, 'works once');
+
+  assert.equal((await visitor('POST', '/login', account)).status, 200);
+  assert.equal((await visitor('GET', '/auth/me')).status, 200);
+  assert.equal((await visitor('POST', '/logout')).status, 200);
+  assert.equal((await visitor('GET', '/auth/me')).status, 401);
+});
+
+test('guessing passwords and mass registration are stopped', async () => {
+  await addUser('guessed');
+  await app.clearRateLimits();
+  const visitor = app.browser();
+  const login = async (password) => (await visitor('POST', '/login', { email: 'guessed@example.test', password })).status;
+  for (let i = 0; i < 5; i++) assert.equal(await login('wrong'), 401);
+  assert.equal(await login(PASSWORD), 429);
+
+  const register = async () => (await visitor('POST', '/register', { email: 'x', password: PASSWORD })).status;
+  for (let i = 0; i < 5; i++) assert.equal(await register(), 400);
+  assert.equal(await register(), 429);
+  await app.clearRateLimits();
+});
+
+test('a photographer can move a collection only to the next stages', async () => {
+  const allowed = {
+    DRAFT: ['SELECTING'],
+    SELECTING: ['DRAFT', 'REVIEWING'],
+    REVIEWING: ['SELECTING', 'DELIVERED'],
+    DELIVERED: ['ARCHIVED'],
+    DOWNLOADED: ['ARCHIVED'],
+    ARCHIVED: ['DELIVERED', 'DOWNLOADED'],
+  };
+  await addUser('mover');
+  await addUser('movestranger');
+  await addCollection('move', 'mover', 'DRAFT');
+  await insert('Download', { id: 'movedl', collectionId: 'move', downloadType: 'ZIP', sessionId: 's', downloadedAt: '2026-01-01' });
+  const call = await signIn('mover');
+  const stranger = await signIn('movestranger');
+  const status = async () => (await app.sql("SELECT status FROM Collection WHERE id = 'move'"))[0].status;
+
+  for (const from of Object.keys(allowed)) {
+    for (const to of [...Object.keys(allowed), 'NONSENSE']) {
+      await app.sql(`UPDATE Collection SET status = '${from}' WHERE id = 'move'`);
+      const isAllowed = allowed[from].includes(to);
+      assert.equal((await call('PATCH', '/collections/move', { status: to })).status, isAllowed ? 200 : 400, `${from} to ${to}`);
+      assert.equal(await status(), isAllowed ? to : from, `${from} to ${to}`);
+    }
+  }
+  await app.sql("UPDATE Collection SET status = 'DRAFT' WHERE id = 'move'");
+  assert.equal((await stranger('PATCH', '/collections/move', { status: 'SELECTING' })).status, 404);
+  assert.equal((await app.browser()('PATCH', '/collections/move', { status: 'SELECTING' })).status, 401);
+  assert.equal(await status(), 'DRAFT');
+});
+
+test('a deleted collection is gone with its files, and only its owner can delete it', async () => {
+  await addUser('remover');
+  await addUser('removestranger');
+  await addCollection('gone', 'remover', 'DELIVERED');
+  await addCollection('stays', 'remover', 'DELIVERED');
+  const files = [...await addPhoto('Photo', 'gone1', 'gone'), ...await addPhoto('EditedPhoto', 'gone2', 'gone')];
+  const made = ['collections/gone/watermarked/gone1_wm.jpg', 'collections/gone/edited/previews/gone2.jpg'];
+  for (const key of made) await app.putJpeg(key);
+  const kept = await addPhoto('Photo', 'stays1', 'stays');
+
+  assert.equal((await (await signIn('removestranger'))('DELETE', '/collections/gone')).status, 404);
+  assert.ok([...files, ...made].every(app.hasFile));
+
+  const call = await signIn('remover');
+  assert.equal((await call('DELETE', '/collections/gone')).status, 200);
+  assert.ok(![...files, ...made].some(app.hasFile));
+  assert.ok(kept.every(app.hasFile));
+  assert.equal((await call('GET', '/collections/gone')).status, 404);
+  assert.equal((await call('GET', '/collections/stays')).status, 200);
+});
+
+test('a gallery with a password opens only with it, and closes to guessing', async () => {
+  await addUser('locker');
+  await addCollection('lock', 'locker', 'SELECTING');
+  await addPhoto('Photo', 'lock1', 'lock');
+  await (await signIn('locker'))('PATCH', '/collections/lock', { password: 'Secret 1' });
+  const password = { 'x-collection-password': 'Secret 1' };
+  const client = app.browser();
+
+  const closed = await client('GET', '/share/sharelock');
+  assert.deepEqual([closed.status, closed.json.passwordRequired, closed.json.collection], [401, true, undefined]);
+  assert.equal((await client('GET', '/share/sharelock/selections')).status, 401);
+  assert.equal((await client('POST', '/share/sharelock/selections', { photoId: 'lock1' })).status, 401);
+  assert.equal((await client('PATCH', '/share/sharelock', { status: 'REVIEWING' })).status, 401);
+  assert.equal((await client('GET', '/share/sharelock', null, { 'x-collection-password': 'secret 1' })).status, 401);
+
+  const open = await client('GET', '/share/sharelock', null, password);
+  assert.equal(open.status, 200, open.text);
+  assert.ok(!('password' in open.json.collection));
+  const token = { 'x-share-token': open.json.shareToken };
+  assert.equal((await client('GET', '/share/sharelock', null, token)).status, 200);
+  assert.equal((await app.browser()('GET', '/share/sharelock', null, token)).status, 401, 'the token is for one browser');
+
+  const guesser = app.browser();
+  await app.clearRateLimits();
+  const guess = async (headers) => (await guesser('GET', '/share/sharelock', null, headers)).status;
+  for (let i = 0; i < 10; i++) assert.equal(await guess({ 'x-collection-password': `guess${i}` }), 401);
+  assert.equal(await guess(password), 429);
+  await app.clearRateLimits();
+});
+
+test('the client chooses photos within the limit and sends them once', async () => {
+  await addUser('chooser');
+  await addCollection('choose', 'chooser', 'SELECTING', { selectionLimit: 2, emailNotifications: 1 });
+  await addCollection('otherchoose', 'chooser', 'SELECTING');
+  for (const id of ['ch1', 'ch2', 'ch3']) await addPhoto('Photo', id, 'choose');
+  await addPhoto('Photo', 'chother', 'otherchoose');
+  const client = app.browser();
+  const url = '/share/sharechoose/selections';
+  const pick = async (photoId, label) => {
+    const { status, json } = await client('POST', url, { photoId, label });
+    return status === 200 ? json.selection.label : json.error;
+  };
+  app.takeMails();
+
+  assert.equal(await pick('ch1'), 'SELECTED');
+  assert.equal(await pick('ch1', 'FAVORITE'), 'FAVORITE');
+  assert.equal(await pick('ch2'), 'SELECTED');
+  assert.equal(await pick('ch3'), 'SELECTION_LIMIT_REACHED');
+  assert.equal(await pick('ch3', 'REJECTED'), 'REJECTED', 'rejected photos do not count');
+  assert.equal(await pick('ch3'), 'SELECTION_LIMIT_REACHED');
+  assert.match(await pick('ch1', 'BEST'), /Invalid label/);
+  assert.match(await pick('chother'), /not found/);
+  assert.equal((await client('DELETE', `${url}/ch2`)).status, 200);
+  assert.equal((await client('DELETE', `${url}/ch2`)).status, 404);
+  assert.equal(await pick('ch3'), 'SELECTED');
+
+  assert.equal((await client('PATCH', '/share/sharechoose', { status: 'DELIVERED' })).status, 400);
+  assert.equal((await client('PATCH', '/share/sharechoose', { status: 'REVIEWING' })).status, 200);
+  assert.deepEqual(app.takeMails().map((mail) => mail.to), ['chooser@example.test']);
+
+  // Sent choices are final
+  assert.equal((await client('PATCH', '/share/sharechoose', { status: 'REVIEWING' })).status, 400);
+  assert.equal((await client('POST', url, { photoId: 'ch2' })).status, 403);
+  assert.equal((await client('DELETE', `${url}/ch1`)).status, 403);
+  const { selections } = (await client('GET', url)).json;
+  assert.deepEqual(selections.map((s) => [s.photoId, s.label]).sort(), [['ch1', 'FAVORITE'], ['ch3', 'SELECTED']]);
+  assert.deepEqual(app.takeMails(), []);
+});
+
+test('finished photos need the password, a live link and the right collection', async () => {
+  await addUser('deliverer');
+  await addCollection('dlv', 'deliverer', 'DELIVERED', { deliveryToken: 'dlvtoken' });
+  await addCollection('dlvother', 'deliverer', 'DELIVERED', { deliveryToken: 'dlvothertoken' });
+  await addPhoto('EditedPhoto', 'dlv1', 'dlv');
+  await addPhoto('EditedPhoto', 'dlvo1', 'dlvother');
+  await (await signIn('deliverer'))('PATCH', '/collections/dlv', { password: 'Secret 2' });
+  const pages = ['/deliver/dlvtoken', '/deliver/dlvtoken/zip', '/deliver/dlvtoken/photo/dlv1'];
+  const statuses = async (browser) => {
+    const result = [];
+    for (const page of pages) result.push((await browser('GET', page)).status);
+    return result;
+  };
+  const client = app.browser();
+  assert.deepEqual(await statuses(client), [401, 401, 401]);
+  assert.equal((await client('GET', pages[0], null, { 'x-collection-password': 'wrong' })).status, 401);
+  assert.deepEqual(await statuses(client), [401, 401, 401]);
+  assert.equal((await app.sql("SELECT status FROM Collection WHERE id = 'dlv'"))[0].status, 'DELIVERED');
+
+  const open = await client('GET', pages[0], null, { 'x-collection-password': 'Secret 2' });
+  assert.deepEqual(open.json.collection.photos.map((photo) => photo.id), ['dlv1']);
+  assert.equal((await client('GET', pages[0], null, { 'x-delivery-session-token': open.json.deliverySessionToken })).status, 200);
+  assert.equal((await client('GET', pages[1])).status, 200);
+  assert.equal((await client('GET', pages[2])).status, 200);
+  assert.equal((await client('GET', '/deliver/dlvtoken/photo/dlvo1')).status, 404);
+  assert.deepEqual(await statuses(app.browser()), [401, 401, 401]);
+
+  await app.sql("UPDATE Collection SET password = NULL, expiresAt = '2026-01-01' WHERE id = 'dlv'");
+  assert.deepEqual(await statuses(client), [410, 410, 410]);
+  await app.sql("UPDATE Collection SET expiresAt = NULL, status = 'REVIEWING' WHERE id = 'dlv'");
+  assert.deepEqual(await statuses(client), [403, 403, 403]);
+  assert.equal((await client('GET', '/deliver/unknown')).status, 404);
+});
+
+test('a ZIP downloaded again in the same hour counts once, and the photographer hears of the first only', async () => {
+  await addUser('counter');
+  await addCollection('count', 'counter', 'DELIVERED', { deliveryToken: 'counttoken', emailNotifications: 1 });
+  await addPhoto('EditedPhoto', 'count1', 'count');
+  await app.clearRateLimits();
+  app.takeMails();
+  const client = app.browser();
+  await client('GET', '/deliver/counttoken'); // Gets the session cookie
+  for (let i = 0; i < 2; i++) assert.equal((await client('GET', '/deliver/counttoken/zip')).status, 200);
+  assert.equal((await app.browser()('GET', '/deliver/counttoken/zip')).status, 200);
+
+  const rows = await app.sql("SELECT downloadType, photoId FROM Download WHERE collectionId = 'count'");
+  const hours = new Set((await app.sql("SELECT downloadedAt FROM Download WHERE collectionId = 'count'")).map((row) => row.downloadedAt));
+  assert.ok(rows.length === 2 || hours.size > 1, 'one for each visitor');
+  assert.ok(rows.every((row) => row.downloadType === 'ZIP' && row.photoId === null));
+  assert.deepEqual(app.takeMails().map((mail) => mail.to), ['counter@example.test']);
+});
+
+test('the storage helper talks to R2 as agreed and reports failures', async () => {
+  const result = JSON.parse(await app.runCode(String.raw`<?php
+namespace Psr\Http\Message { interface StreamInterface {} }
+namespace Aws\Exception { class AwsException extends \Exception {} }
+namespace Aws\S3 {
+    class S3Client {
+        static array $calls = [];
+        static bool $down = false;
+        static array $config;
+        function __construct(array $config) { self::$config = $config; }
+        function __call($method, $arguments) {
+            if (self::$down) throw new \Aws\Exception\AwsException('down');
+            self::$calls[] = [$method, $arguments[0]];
+            if ($method === 'headObject') return ['ContentLength' => '12'];
+            if ($method === 'deleteObjects' && count(self::$calls) === 1) return ['Errors' => [['Key' => 'k0', 'Message' => 'no']]];
+            return [];
+        }
+    }
+}
+namespace {
+    ini_set('error_log', '/r2-test.log');
+    file_put_contents('/r2-config/config.php', '<?php return ["r2" => ["bucket" => "b", "public_url" => "https://media.test/", "endpoint" => "e", "key" => "k", "secret" => "s"]];');
+    require '/r2-config/helpers/r2.php';
+    $deleted = r2DeleteBatch(array_map(fn($i) => "k$i", range(0, 1000)));
+    $batches = array_map(fn($call) => count($call[1]['Delete']['Objects']), Aws\S3\S3Client::$calls);
+    Aws\S3\S3Client::$calls = [];
+    r2Copy('a b/ž.jpg', 'to.jpg');
+    $copy = Aws\S3\S3Client::$calls[0][1]['CopySource'];
+    $size = r2GetSize('x');
+    Aws\S3\S3Client::$down = true;
+    $fails = function (callable $run) { try { $run(); return false; } catch (RuntimeException $e) { return true; } };
+    echo json_encode([
+        'deleted' => $deleted, 'batches' => $batches, 'none' => r2DeleteBatch([]), 'copy' => $copy, 'size' => $size, 'url' => r2GetUrl('/a/b.jpg'),
+        'fails' => [$fails(fn() => r2Upload('f', 'k', 't')), $fails(fn() => r2GetStream('k')), $fails(fn() => r2GetSize('k')), $fails(fn() => r2Copy('a', 'b'))],
+        'deleteWhenDown' => [r2Delete('k'), r2DeleteBatch(['k'])],
+    ]);
+}`));
+  assert.deepEqual(result, {
+    deleted: 1000, batches: [1000, 1], none: 0, copy: 'b/a%20b/%C5%BE.jpg', size: 12, url: 'https://media.test/a/b.jpg',
+    fails: [true, true, true, true], deleteWhenDown: [false, 0],
+  });
+});
+
+test('a gallery password can have any letters and signs', async () => {
+  await addUser('letters');
+  await addCollection('letsel', 'letters', 'SELECTING');
+  await addCollection('letdel', 'letters', 'DELIVERED', { deliveryToken: 'lettertoken' });
+  const call = await signIn('letters');
+  for (const password of ['šeima Ūla', 'свадьба', 'plain1', '100%41 a+b', ' spaces ']) {
+    await app.clearRateLimits();
+    for (const [id, url] of [['letsel', '/share/shareletsel'], ['letdel', '/deliver/lettertoken']]) {
+      await call('PATCH', `/collections/${id}`, { password });
+      const open = async (value) => (await app.browser()('GET', url, null, { 'x-collection-password': value })).status;
+      assert.equal(await open(encodeURIComponent(password)), 200, `${url} ${password}`);
+      assert.equal(await open(encodeURIComponent(`${password}x`)), 401, `${url} ${password}`);
+      // A page opened before the update sends the password as it is
+      if (password === 'plain1' || password === '100%41 a+b') assert.equal(await open(password), 200, `${url} ${password}, raw`);
+    }
+  }
+});

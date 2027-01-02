@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { galleryPasswordHeader } from '../utils/galleryPassword';
 import { photoUrl, watermarkedPreviewUrl, shareThumbnailUrl, showSharePreview } from "../utils/photoUrl";
 import SelectionBorder from "../components/primitives/SelectionBorder";
 import UpgradeModal from "../components/primitives/UpgradeModal";
@@ -143,7 +144,7 @@ function SharePage({ demo = false }) {
       const baseUrl = import.meta.env.VITE_API_BASE_URL;
       const authHeader = shareToken
         ? { 'X-Share-Token': shareToken }
-        : collectionPassword ? { 'X-Collection-Password': collectionPassword } : {};
+        : collectionPassword ? galleryPasswordHeader(collectionPassword) : {};
 
       if (isRemoval) {
         const res = await fetch(`${baseUrl}/share/${shareId}/selections/${photoId}`, {
@@ -224,7 +225,7 @@ function SharePage({ demo = false }) {
       // Use share token if available, otherwise fall back to password
       const authHeader = shareToken
         ? { 'X-Share-Token': shareToken }
-        : collectionPassword ? { 'X-Collection-Password': collectionPassword } : {};
+        : collectionPassword ? galleryPasswordHeader(collectionPassword) : {};
       const res = await fetch(`${baseUrl}/share/${shareId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', ...authHeader },
@@ -331,7 +332,7 @@ function SharePage({ demo = false }) {
         if (shareToken) {
           headers['X-Share-Token'] = shareToken;
         } else if (collectionPassword) {
-          headers['X-Collection-Password'] = collectionPassword;
+          Object.assign(headers, galleryPasswordHeader(collectionPassword));
         }
         const response = await fetch(
           `${import.meta.env.VITE_API_BASE_URL}/share/${shareId}`,

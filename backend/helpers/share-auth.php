@@ -43,13 +43,23 @@ function verifyShareAccess($shareId, $collectionPasswordHash) {
                 exit;
             }
 
-            if (password_verify($provided, $collectionPasswordHash)) {
+            if (isCollectionPassword($provided, $collectionPasswordHash)) {
                 return true;
             }
         }
     }
 
     return false;
+}
+
+/**
+ * Check the X-Collection-Password header. The page sends it URL-encoded, because a header cannot
+ * carry letters such as "š". The value as it came is tried too, for pages opened before that change.
+ */
+function isCollectionPassword(string $header, string $passwordHash): bool {
+    $decoded = rawurldecode($header);
+    return password_verify($decoded, $passwordHash)
+        || ($decoded !== $header && password_verify($header, $passwordHash));
 }
 
 /**

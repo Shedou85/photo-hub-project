@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { downloadPhoto, downloadAllAsZip } from '../utils/download';
 import { photoUrl } from '../utils/photoUrl';
+import { galleryPasswordHeader } from '../utils/galleryPassword';
 import OptimizedImage from '../components/primitives/OptimizedImage';
 import LinkValidUntil from '../components/LinkValidUntil';
 import GalleryCredit from '../components/GalleryCredit';
@@ -70,7 +71,7 @@ function DeliveryPage() {
     try {
       const headers = {};
       if (password) {
-        headers['X-Collection-Password'] = password;
+        Object.assign(headers, galleryPasswordHeader(password));
       } else if (deliverySessionTokenRef.current) {
         headers['X-Delivery-Session-Token'] = deliverySessionTokenRef.current;
       }

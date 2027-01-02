@@ -13,10 +13,16 @@ const BACKEND = path.join(import.meta.dirname, '../backend');
 const TABLES = ['User', 'Account', 'Collection', 'Photo', 'EditedPhoto', 'Selection', 'Download', 'AuditLog'];
 
 const DB_STUB = `<?php
+// The one MySQL-only statement the tests need, in the words of SQLite
+class TestPdo extends PDO {
+    function prepare(string $query, array $options = []): PDOStatement|false {
+        return parent::prepare(str_replace('ON DUPLICATE KEY UPDATE label = VALUES(label)', 'ON CONFLICT DO UPDATE SET label = excluded.label', $query), $options);
+    }
+}
 function getDbConnection() {
     static $pdo = null;
     if ($pdo === null) {
-        $pdo = new PDO('sqlite:/test.db');
+        $pdo = new TestPdo('sqlite:/test.db');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $pdo->sqliteCreateFunction('NOW', fn($precision = 0) => date('Y-m-d H:i:s'));
@@ -132,6 +138,8 @@ export async function startBackend() {
   php.mkdir('/app/vendor');
 
   const realR2 = fs.readFileSync(path.join(BACKEND, 'helpers/r2.php'), 'utf8');
+  php.mkdir('/r2-config/helpers'); // The real helper, for its own test
+  php.writeFile('/r2-config/helpers/r2.php', realR2);
   php.writeFile('/app/helpers/r2.php', R2_STUB + realR2.match(/function portfolioPreviewKey[\s\S]*?\n}/)[0]);
   // This PHP build cannot draw text
   const watermark = fs.readFileSync(path.join(BACKEND, 'helpers/watermark.php'), 'utf8');
@@ -166,12 +174,12 @@ export async function startBackend() {
   /** A browser with its own cookies. */
   const browser = () => {
     let cookie = '';
-    return async (method, url, body) => {
+    return async (method, url, body, headers = {}) => {
       const response = await php.run({
         scriptPath: '/app/index.php',
         method,
         relativeUri: `/backend${url}`,
-        headers: { 'content-type': 'application/json', 'user-agent': 'test', ...(cookie && { cookie }) },
+        headers: { 'content-type': 'application/json', 'user-agent': 'test', ...(cookie && { cookie }), ...headers },
         body: body && Buffer.from(JSON.stringify(body)),
       }).catch((e) => e.response ?? Promise.reject(e));
       for (const header of response.headers['set-cookie'] ?? []) cookie = header.split(';')[0];

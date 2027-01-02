@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../utils.php';
 require_once __DIR__ . '/../helpers/rate-limiter.php';
+require_once __DIR__ . '/../helpers/share-auth.php';
 require_once __DIR__ . '/../helpers/r2.php';
 require_once __DIR__ . '/../helpers/link-expiry.php';
 
@@ -99,7 +100,7 @@ try {
                     exit;
                 }
 
-                if (password_verify($providedPassword, $collection['password'])) {
+                if (isCollectionPassword($providedPassword, $collection['password'])) {
                     $authenticated = true;
                     // Generate session token
                     $deliverySessionToken = bin2hex(random_bytes(32));
