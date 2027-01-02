@@ -24,6 +24,7 @@ jobs:
       - run: npm run lint
       - run: npx vitest run
       - run: npm run build
+      - run: npm run test:flows
       - run: npm audit --omit=dev --audit-level=high
 
   backend:

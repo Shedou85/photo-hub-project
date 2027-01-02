@@ -153,7 +153,8 @@ npm run lint         # ESLint (JS/JSX, zero warnings enforced)
 npm run preview      # Preview production build locally
 npm run test         # Vitest watch mode
 npm run test:run     # Vitest single run
-npm run test:e2e     # Playwright E2E tests
+npm run test:e2e     # Playwright E2E tests (against the live site)
+npm run test:flows   # Playwright: main paths on a local build with a fake server
 ```
 
 Backend has no build step. PHP files are served directly by Apache. Composer dependencies:
@@ -213,6 +214,7 @@ cd backend && composer install
 - `vlucas/phpdotenv` looks unused but the server's own `config.php` (not in the repo) needs it; do not remove it
 - **Vitest** — unit/component tests in `*.test.js(x)` files next to source. Setup: `__tests__/setup.js`, mock: `__tests__/mocks/i18n.js`, render helper: `__tests__/utils/test-utils.jsx`
 - **Playwright** — E2E suites in `frontend/e2e/`. Config: `playwright.config.js`
+- **Playwright flows** — `frontend/e2e/flows/`, config `playwright.flows.config.js`, also in CI. Never reaches the real server (`fakeServer.js`) and applies the CSP from `public/.htaccess`
 - No PHPUnit yet for backend
 
 ## Key Patterns
