@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { HelmetProvider } from 'react-helmet-async';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import i18n from '../__tests__/mocks/i18n';
 import LanguageSwitcher from './LanguageSwitcher';
 import SEO from './SEO';
@@ -40,4 +41,34 @@ it('gives a translated page its own canonical address and links to the others', 
   expect(alternates).toEqual([
     'x-default https://pixelforge.pro/', 'en https://pixelforge.pro/', 'lt https://pixelforge.pro/lt', 'ru https://pixelforge.pro/ru',
   ]);
+});
+
+it('is one Tab stop where the arrow keys change the language and keep the focus', async () => {
+  await i18n.changeLanguage('en');
+  const Page = () => <LanguageSwitcher />;
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>{['/', '/lt', '/ru'].map((path) => <Route key={path} path={path} element={<Page />} />)}</Routes>
+      <Address />
+    </MemoryRouter>
+  );
+  const user = userEvent.setup();
+  const radio = (name) => screen.getByRole('radio', { name });
+  const press = async (key, name, address) => {
+    await user.keyboard(key);
+    expect(radio(name)).toHaveFocus();
+    expect(radio(name)).toBeChecked();
+    expect(screen.getByRole('status').textContent).toBe(address);
+  };
+
+  await user.tab();
+  expect(radio('EN')).toHaveFocus();
+  await press('{ArrowRight}', 'RU', '/ru');
+  await press('{ArrowRight}', 'LT', '/lt'); // From the last one to the first
+  await press('{ArrowLeft}', 'RU', '/ru');
+  await press('{ArrowUp}', 'EN', '/');
+  await press('{ArrowDown}', 'RU', '/ru');
+  await press('{Alt>}{ArrowLeft}{/Alt}', 'RU', '/ru'); // The browser's own "back"
+  await user.tab();
+  expect(document.body).toHaveFocus();
 });

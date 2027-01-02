@@ -8,6 +8,8 @@ const LANGUAGES = [
   { value: 'ru', label: 'RU' },
 ];
 
+const ARROW_STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
 /**
  * @param {boolean} [keepAddress] - for the app menu: signed-in users have one address for all languages
  */
@@ -26,6 +28,16 @@ export default function LanguageSwitcher({ className, keepAddress = false }) {
 
   const activeIndex = LANGUAGES.findIndex((l) => l.value === i18n.language);
 
+  // Like native radio buttons: Tab reaches the chosen language, arrows choose another one
+  const handleKeyDown = (event, index) => {
+    const step = ARROW_STEPS[event.key];
+    if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const next = (index + step + LANGUAGES.length) % LANGUAGES.length;
+    event.currentTarget.parentElement.querySelectorAll('[role="radio"]')[next].focus();
+    choose(LANGUAGES[next].value);
+  };
+
   return (
     <div
       role="radiogroup"
@@ -41,13 +53,15 @@ export default function LanguageSwitcher({ className, keepAddress = false }) {
         }}
       />
 
-      {LANGUAGES.map((lang) => {
+      {LANGUAGES.map((lang, index) => {
         const isActive = i18n.language === lang.value;
         return (
           <button
             key={lang.value}
             role="radio"
             aria-checked={isActive}
+            tabIndex={index === Math.max(activeIndex, 0) ? 0 : -1}
+            onKeyDown={(event) => handleKeyDown(event, index)}
             onClick={() => choose(lang.value)}
             className={`relative z-10 px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer bg-transparent border-none transition-colors duration-200 ${
               isActive ? 'text-white' : 'text-white/70 hover:text-white'
