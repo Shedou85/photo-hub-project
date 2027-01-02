@@ -58,6 +58,23 @@ test('a collection goes from the first photo to the download', async ({ page, se
   expect((await photo).url()).toContain(`/deliver/delivery1/photo/${server.edited[0].id}`);
 });
 
+test('a photo that was not uploaded is named and can be sent again', async ({ page, server }) => {
+  server.addCollection();
+  server.failingUploads = 1;
+  await signIn(page);
+  await expect(page).toHaveURL('/collections');
+  await page.goto('/collection/c1');
+  await button(page, 'Add Photos').click();
+  await page.locator('input[type=file]').first().setInputFiles([FILE, FILE]);
+
+  const failures = page.getByRole('region', { name: 'Photos not uploaded: 1' });
+  await expect(failures).toContainText('01-small.webp');
+  expect(server.photos).toHaveLength(1);
+  await failures.getByRole('button', { name: 'Try again' }).click();
+  await expect(failures).toBeHidden();
+  expect(server.photos).toHaveLength(2);
+});
+
 test('a wrong password does not sign in', async ({ page }) => {
   await signIn(page, 'wrong');
   await expect(page.getByText('Invalid email or password.')).toBeVisible();

@@ -13,6 +13,7 @@ import PortfolioPicker from '../components/settings/profile/PortfolioPicker';
 import PortraitField from '../components/settings/profile/PortraitField';
 import SessionTypesEditor from '../components/settings/profile/SessionTypesEditor';
 import { isSame, toBrandingForm, toProfileForm } from '../utils/profileForm';
+import { useLeaveWarning } from '../hooks/useLeaveWarning';
 
 const PAGE_ICON = (
   <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -65,24 +66,7 @@ function PublicProfileSettingsPage() {
     }
   }, [isLoaded]);
 
-  useEffect(() => {
-    if (!isDirty) return undefined;
-    const warn = (e) => e.preventDefault();
-    // Links inside the app do not trigger beforeunload
-    const confirmLink = (e) => {
-      const link = e.target.closest?.('a[href]');
-      if (link && link.target !== '_blank' && !window.confirm(t('publicProfile.leaveConfirm'))) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener('beforeunload', warn);
-    document.addEventListener('click', confirmLink, true);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      document.removeEventListener('click', confirmLink, true);
-    };
-  }, [isDirty, t]);
+  useLeaveWarning(isDirty, t('publicProfile.leaveConfirm'));
 
   const setPart = useCallback((part, value) => setForm((current) => ({ ...current, [part]: value })), []);
   const setField = (field) => (value) =>

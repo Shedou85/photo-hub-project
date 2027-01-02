@@ -14,6 +14,7 @@ export function useCollectionData(id) {
   const [error, setError] = useState(null);
   const [selections, setSelections] = useState([]);
   const [editedPhotos, setEditedPhotos] = useState([]);
+  const [hasEditedPhotos, setHasEditedPhotos] = useState(false); // false until the list has been loaded once
 
   const fetchCollection = useCallback(async () => {
     const { data, error: fetchError } = await api.get(`/collections/${id}`);
@@ -36,9 +37,10 @@ export function useCollectionData(id) {
 
   const fetchEditedPhotos = useCallback(async () => {
     const { data, error: fetchError } = await api.get(`/collections/${id}/edited`);
-    if (!fetchError && data?.status === "OK") {
-      setEditedPhotos(data.editedPhotos || []);
-    }
+    if (fetchError || data?.status !== "OK") return null;
+    setEditedPhotos(data.editedPhotos || []);
+    setHasEditedPhotos(true);
+    return data.editedPhotos || [];
   }, [id]);
 
   const handleStartSelecting = useCallback(async () => {
@@ -119,7 +121,7 @@ export function useCollectionData(id) {
     collection, setCollection,
     loading, error,
     selections, setSelections, fetchSelections,
-    editedPhotos, setEditedPhotos, fetchEditedPhotos,
+    editedPhotos, hasEditedPhotos, setEditedPhotos, fetchEditedPhotos,
     handleStartSelecting,
     handleArchive,
     handleUnarchive,

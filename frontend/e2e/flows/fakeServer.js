@@ -21,6 +21,7 @@ class FakeServer {
   selections = new Map();
   unknown = [];
   lastId = 0;
+  failingUploads = 0; // how many of the next photos are refused
 
   addCollection(details = {}) {
     this.collection = { id: 'c1', shareId: 'share1', deliveryToken: null, status: 'DRAFT', name: 'Wedding', emailNotifications: 0, isPortfolioOnly: 0, createdAt: '2027-01-01 10:00:00', ...details };
@@ -87,6 +88,10 @@ class FakeServer {
       return found({ collection: this.collection });
     }
     if (request === 'GET /collections/c1/photos') return found({ photos: this.photos });
+    if (request === 'POST /collections/c1/photos' && this.failingUploads > 0) {
+      this.failingUploads--;
+      return [500, { error: 'Failed to upload file to storage.' }];
+    }
     if (request === 'POST /collections/c1/photos') return [201, { status: 'OK', photo: this.addPhoto() }];
     if (request === 'GET /collections/c1/edited') return found({ editedPhotos: this.edited });
     if (request === 'POST /collections/c1/edited') return [201, { status: 'OK', photo: this.addPhoto(this.edited) }];
