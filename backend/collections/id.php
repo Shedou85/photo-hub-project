@@ -90,10 +90,9 @@ try {
 
         $data = json_decode(file_get_contents('php://input'), true) ?? [];
 
-        // DOWNLOADED is intentionally excluded — it is set automatically by download
-        // handlers (zip-download.php, photo-download.php) on first client download.
-        // This prevents photographers from manually marking collections as downloaded.
-        $validStatuses = ['DRAFT', 'SELECTING', 'REVIEWING', 'DELIVERED', 'ARCHIVED'];
+        // DOWNLOADED is only for restoring from the archive (see $allowedTransitions). Otherwise it is set
+        // by the download handlers (zip-download.php, photo-download.php) on the first client download.
+        $validStatuses = ['DRAFT', 'SELECTING', 'REVIEWING', 'DELIVERED', 'DOWNLOADED', 'ARCHIVED'];
         $allowed = ['name', 'clientName', 'clientEmail', 'clientLocale', 'allowPromotionalUse', 'sourceFolder', 'lightroomPath'];
 
         if (array_key_exists('clientEmail', $data)) {
@@ -135,7 +134,7 @@ try {
                 'DRAFT'      => ['SELECTING'],
                 'SELECTING'  => ['DRAFT', 'REVIEWING'],
                 'REVIEWING'  => ['SELECTING', 'DELIVERED'],
-                'DELIVERED'  => ['DOWNLOADED', 'ARCHIVED'],
+                'DELIVERED'  => ['ARCHIVED'], // DOWNLOADED is set by the client's download
                 'DOWNLOADED' => ['ARCHIVED'],
                 'ARCHIVED'   => ['DOWNLOADED', 'DELIVERED'],
             ];
@@ -221,8 +220,17 @@ try {
                 $data['expiresOn'] = null;
             }
 
+            // Restoring brings back the stage before the archive. Without a download the client is still
+            // expected, so the photographer keeps getting the reminder and the news of the first download.
+            $newStatus = $data['status'];
+            if ($newStatus === 'DOWNLOADED') {
+                $downloadStmt = $pdo->prepare("SELECT 1 FROM `Download` WHERE collectionId = ? LIMIT 1");
+                $downloadStmt->execute([$collectionId]);
+                $newStatus = $downloadStmt->fetchColumn() ? 'DOWNLOADED' : 'DELIVERED';
+            }
+
             $setParts[] = "`status` = ?";
-            $params[] = $data['status'];
+            $params[] = $newStatus;
         }
 
         if (array_key_exists('password', $data)) {

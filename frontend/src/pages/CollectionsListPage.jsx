@@ -11,6 +11,8 @@ import Dropdown from "../components/primitives/Dropdown";
 import CollectionCard from "../components/primitives/CollectionCard";
 import CreateCollectionModal from "../components/CreateCollectionModal";
 import ConfirmModal from "../components/primitives/ConfirmModal";
+import BulkArchiveBar from "../components/collection/BulkArchiveBar";
+import { useBulkArchive } from "../hooks/useBulkArchive";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import { photoUrl } from "../utils/photoUrl";
@@ -37,7 +39,10 @@ function CollectionsListPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sort, setSort] = useState('createdAt_desc');
+  const [activeCount, setActiveCount] = useState(0);
   const debounceRef = useRef(null);
+  const lastRequest = useRef(0);
+  const isArchive = archiveFilter === 'archived';
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -63,7 +68,6 @@ function CollectionsListPage() {
     ? Math.max(0, 7 - Math.floor((Date.now() - new Date(user.planDowngradedAt).getTime()) / MS_PER_DAY))
     : 0;
 
-  const activeCount = collections.filter(c => c.status !== 'ARCHIVED').length;
   const cumulativeCount = user?.collectionsCreatedCount ?? 0;
 
   const atLimit = isExpiredTrial
@@ -79,30 +83,46 @@ function CollectionsListPage() {
   const totalCount = pagination?.total ?? collections.length;
 
   const fetchCollections = useCallback(async () => {
+    const request = ++lastRequest.current;
     setLoading(true);
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', String(PAGE_SIZE));
+    params.set('archived', isArchive ? '1' : '0');
     if (debouncedSearch) params.set('search', debouncedSearch);
     if (sort !== 'createdAt_desc') params.set('sort', sort);
 
     const { data, error: fetchError } = await api.get(`/collections?${params}`);
+    if (request !== lastRequest.current) return; // The tab, page or search has changed meanwhile
 
     if (fetchError) {
       setError(fetchError);
     } else if (data?.status === "OK") {
       setCollections(data.collections);
       setPagination(data.pagination ?? null);
+      if (!isArchive && !debouncedSearch) setActiveCount(data.pagination?.total ?? data.collections.length);
+      // The last page can become empty after archiving
+      if (data.collections.length === 0 && page > 1) setPage(Math.max(1, data.pagination?.totalPages ?? 1));
     } else {
       setError(data?.error || "An unknown error occurred.");
     }
 
     setLoading(false);
-  }, [page, debouncedSearch, sort]);
+  }, [page, debouncedSearch, sort, isArchive]);
 
   useEffect(() => {
     fetchCollections();
   }, [fetchCollections]);
+
+  const bulk = useBulkArchive({ collections, isArchive, onDone: (count) => {
+    if (!isArchive) setActiveCount((prev) => Math.max(0, prev - count));
+    return fetchCollections();
+  } });
+
+  const showTab = (tab) => {
+    setArchiveFilter(tab);
+    setPage(1);
+  };
 
   const handleCreateCollection = async (collection) => {
     const createPromise = api.post('/collections', collection).then(({ data, error: postError }) => {
@@ -155,6 +175,7 @@ function CollectionsListPage() {
         setPagination((prev) => prev ? { ...prev, total: prev.total - 1 } : prev);
         setFadingId(null);
       }, 300);
+      if (!isArchive) setActiveCount((prev) => Math.max(0, prev - 1));
       toast.success(t('collections.deleteCollectionSuccess'));
     } else {
       toast.error(t('collections.deleteCollectionFailed'));
@@ -336,7 +357,7 @@ function CollectionsListPage() {
       {/* ── Active / Archived Tabs ── */}
       <div className="flex items-center gap-1 mb-6 p-1 bg-white/[0.04] border border-white/[0.08] rounded-lg w-fit">
         <button
-          onClick={() => setArchiveFilter('active')}
+          onClick={() => showTab('active')}
           className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
             archiveFilter === 'active'
               ? 'bg-white/[0.1] text-white'
@@ -346,7 +367,7 @@ function CollectionsListPage() {
           {t('collection.archiveActive')}
         </button>
         <button
-          onClick={() => setArchiveFilter('archived')}
+          onClick={() => showTab('archived')}
           className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
             archiveFilter === 'archived'
               ? 'bg-white/[0.1] text-white'
@@ -383,6 +404,16 @@ function CollectionsListPage() {
             { value: 'status_asc', label: t('collections.sortStatus') },
           ]}
         />
+        {!bulk.isMarkMode && (
+          <button
+            onClick={bulk.enterMarkMode}
+            disabled={!bulk.hasMarkable}
+            title={bulk.hasMarkable ? undefined : t('collections.nothingToMark')}
+            className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-1.5 text-sm rounded-lg border bg-white/[0.06] text-white/70 border-white/10 hover:bg-white/[0.1] cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {t('collections.markCollections')}
+          </button>
+        )}
       </div>
 
       {/* ── Empty State (search active, no results) ── */}
@@ -408,8 +439,20 @@ function CollectionsListPage() {
         </div>
       )}
 
+      {bulk.isMarkMode && !isArchive && (
+        <p className="text-sm text-white/50 mb-4">{t('collections.markHint')}</p>
+      )}
+
+      {/* ── Empty archive ── */}
+      {collections.length === 0 && !debouncedSearch && isArchive && !loading && (
+        <div className="py-20 text-center">
+          <h2 className="text-lg font-semibold text-white mb-2">{t('collections.archiveEmptyTitle')}</h2>
+          <p className="text-sm text-white/50 max-w-sm mx-auto">{t('collections.archiveEmptyDescription')}</p>
+        </div>
+      )}
+
       {/* ── Empty State ── */}
-      {collections.length === 0 && !debouncedSearch && (
+      {collections.length === 0 && !debouncedSearch && !isArchive && (
         <div className="py-20 flex flex-col items-center text-center">
           <div className="w-20 h-20 rounded-full bg-indigo-500/10 flex items-center justify-center mb-5">
             <svg className="w-10 h-10 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -434,8 +477,8 @@ function CollectionsListPage() {
       {/* ── Collections Grid ── */}
       {collections.length > 0 && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {collections.filter(c => archiveFilter === 'archived' ? c.status === 'ARCHIVED' : c.status !== 'ARCHIVED').map((collection) => (
+          <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+            {collections.map((collection) => (
               <div
                 key={collection.id}
                 className={`transition-all duration-300 ${fadingId === collection.id ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
@@ -449,6 +492,11 @@ function CollectionsListPage() {
                 isPortfolioOnly={Boolean(Number(collection.isPortfolioOnly))}
                 deleteAt={collection.deleteAt}
                 coverImageUrl={collection.coverPhotoPath ? photoUrl(collection.coverPhotoPath) : null}
+                mark={bulk.isMarkMode ? {
+                  isMarked: bulk.isMarked(collection.id),
+                  disabled: bulk.isSaving || !bulk.isMarkable(collection),
+                  onToggle: () => bulk.toggleMark(collection.id),
+                } : null}
                 actions={<>
                   <button
                     onClick={() => setCopySource(collection)}
@@ -478,6 +526,21 @@ function CollectionsListPage() {
 
           {/* ── Pagination ── */}
           {renderPagination()}
+        </>
+      )}
+
+      {bulk.isMarkMode && (
+        <>
+          {/* Room to scroll the last collections above the bar */}
+          <div className="h-28" aria-hidden="true" />
+          <BulkArchiveBar
+            collections={bulk.markedCollections}
+            isArchive={isArchive}
+            isSaving={bulk.isSaving}
+            onMarkAll={bulk.markAll}
+            onCancel={bulk.exitMarkMode}
+            onConfirm={bulk.saveMarked}
+          />
         </>
       )}
 

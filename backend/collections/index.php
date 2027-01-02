@@ -46,6 +46,12 @@ try {
             $params[]     = $status;
         }
 
+        // archived=1: only archived ones, archived=0: all the others
+        $archived = $_GET['archived'] ?? '';
+        if ($archived === '1' || $archived === '0') {
+            $conditions[] = $archived === '1' ? "c.status = 'ARCHIVED'" : "c.status <> 'ARCHIVED'";
+        }
+
         if ($search !== '') {
             $conditions[] = '(c.name LIKE ? OR c.clientName LIKE ?)';
             $escapedSearch = str_replace(['%', '_'], ['\\%', '\\_'], $search);

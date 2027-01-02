@@ -623,3 +623,44 @@ test('web size ZIPs have a lower limit than full size ones', async () => {
   assert.equal((await open('GET', '/deliver/limittoken/zip')).status, 200);
   await app.clearRateLimits();
 });
+
+test('the collections list can show only archived or only active ones, page by page', async () => {
+  await addUser('lister');
+  for (const [i, status] of ['DRAFT', 'ARCHIVED', 'DOWNLOADED', 'ARCHIVED', 'DELIVERED'].entries()) {
+    await addCollection(`list${i}`, 'lister', status, { createdAt: `2026-01-0${i + 1}` });
+  }
+  const call = await signIn('lister');
+  const list = async (query) => {
+    const { collections, pagination } = (await call('GET', `/collections?limit=2&${query}`)).json;
+    return [collections.map((c) => c.id), pagination.total, pagination.totalPages];
+  };
+  assert.deepEqual(await list('archived=0'), [['list4', 'list2'], 3, 2]);
+  assert.deepEqual(await list('archived=0&page=2'), [['list0'], 3, 2]);
+  assert.deepEqual(await list('archived=1'), [['list3', 'list1'], 2, 1]);
+  assert.deepEqual(await list(''), [['list4', 'list3'], 5, 3]);
+});
+
+test('archiving closes the client link, and restoring opens it without an email', async () => {
+  await addUser('archiver');
+  await addCollection('arch1', 'archiver', 'DELIVERED', { deliveryToken: 'archtoken', emailNotifications: 1, clientEmail: 'c@example.test' });
+  await addPhoto('EditedPhoto', 'arch1p', 'arch1');
+  const call = await signIn('archiver');
+  app.takeMails();
+  assert.equal((await call('PATCH', '/collections/arch1', { status: 'ARCHIVED' })).status, 200);
+  assert.equal((await app.browser()('GET', '/deliver/archtoken')).status, 403);
+  assert.equal((await call('PATCH', '/collections/arch1', { status: 'DOWNLOADED' })).status, 200);
+  assert.equal((await app.browser()('GET', '/deliver/archtoken')).status, 200);
+  assert.deepEqual(app.takeMails(), []);
+
+  // Not downloaded yet, so the first download still counts and tells the photographer
+  const status = async () => (await app.sql("SELECT status FROM Collection WHERE id = 'arch1'"))[0].status;
+  assert.equal(await status(), 'DELIVERED');
+  assert.equal((await call('PATCH', '/collections/arch1', { status: 'DOWNLOADED' })).status, 400);
+  await app.clearRateLimits();
+  await app.browser()('GET', '/deliver/archtoken/zip');
+  assert.deepEqual(app.takeMails().map((mail) => mail.to), ['archiver@example.test']);
+
+  await call('PATCH', '/collections/arch1', { status: 'ARCHIVED' });
+  const restored = await call('PATCH', '/collections/arch1', { status: 'DOWNLOADED' });
+  assert.equal(restored.json.collection.status, 'DOWNLOADED');
+});
