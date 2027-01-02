@@ -1,6 +1,6 @@
 <?php
 /**
- * Cron job: remind clients that their link stops working soon.
+ * Cron job: remind clients and photographers that a client link stops working soon.
  * See sendExpiryReminders() for who gets the email.
  *
  * Usage:  php /path/to/backend/cron/expiry-reminders.php

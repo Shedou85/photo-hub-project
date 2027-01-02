@@ -107,6 +107,7 @@ CREATE TABLE `Collection` (
   `clientLocale` VARCHAR(5) NULL,
   `expiresAt` DATETIME(3) NULL,
   `expiryReminderSentAt` DATETIME(3) NULL,
+  `photographerReminderSentAt` DATETIME(3) NULL,
   `password` VARCHAR(255) NULL,
   `selectionLimit` INT UNSIGNED NULL DEFAULT NULL,
   `emailNotifications` BOOLEAN NOT NULL DEFAULT false,

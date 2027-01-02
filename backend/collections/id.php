@@ -240,6 +240,7 @@ try {
             $setParts[] = "`expiresAt` = ?";
             $params[] = $expiresAt;
             $setParts[] = "`expiryReminderSentAt` = NULL";
+            $setParts[] = "`photographerReminderSentAt` = NULL";
         }
 
         if (array_key_exists('selectionLimit', $data)) {

@@ -49,7 +49,8 @@ export function LinkExpiryForm({ collection, onSaved, onClose }) {
     onSaved(data.collection);
   };
 
-  const willRemind = collection.emailNotifications && collection.clientEmail;
+  const reminderText = !collection.emailNotifications ? 'linkExpiry.reminderOff'
+    : collection.clientEmail ? 'linkExpiry.reminderOn' : 'linkExpiry.reminderPhotographerOnly';
 
   return (
     <form
@@ -83,7 +84,7 @@ export function LinkExpiryForm({ collection, onSaved, onClose }) {
         ))}
       </div>
       {collection.status !== 'DOWNLOADED' && (
-        <p className="text-xs text-white/60 mt-3 mb-0">{t(willRemind ? 'linkExpiry.reminderOn' : 'linkExpiry.reminderOff')}</p>
+        <p className="text-xs text-white/60 mt-3 mb-0">{t(reminderText)}</p>
       )}
       <div className="flex flex-wrap gap-2 mt-4">
         <Button variant="primary" type="submit" disabled={!date || saving}>{t('linkExpiry.save')}</Button>

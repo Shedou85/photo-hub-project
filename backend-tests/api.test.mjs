@@ -270,7 +270,7 @@ test('the last day of a link is a date from today on and ends with the stage', a
   assert.equal((await call('PATCH', '/collections/exp', { expiresOn: null })).json.collection.expiresOn, null);
 });
 
-test('clients who have not finished are reminded once, three days before', async () => {
+test('clients who have not finished and their photographers are reminded once, three days before', async () => {
   await addUser('remind');
   const call = await signIn('remind');
   const add = async (id, status, days, extra = {}) => {
@@ -295,19 +295,28 @@ test('clients who have not finished are reminded once, three days before', async
   };
 
   const [result, mails] = await run();
-  assert.deepEqual(result, { sent: 2, failed: 0 });
+  assert.deepEqual(result, { sent: 5, failed: 0 });
+  // r7 has no client email, so only the photographer hears about it
   assert.deepEqual(mails.map((mail) => [mail.to, mail.subject]), [
     ['r2@example.test', 'Remember to download your photos: r2'],
+    ['remind@example.test', 'The client has not downloaded the photos: r2'],
+    ['remind@example.test', 'The client has not chosen photos yet: r7'],
     ['r1@example.test', 'Remember to select your photos: r1'],
+    ['remind@example.test', 'The client has not chosen photos yet: r1'],
   ]);
   const written = new Date(`${dayFromNow(3)}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
-  assert.ok(mails[1].text.includes(`${written}.`) && mails[1].text.includes('/share/sharer1'));
+  assert.ok(mails[3].text.includes(`${written}.`) && mails[3].text.includes('/share/sharer1'));
+  assert.ok(mails[4].text.includes(`${written}.`) && mails[4].text.includes('https://pixelforge.pro/collection/r1'));
   assert.ok(mails[0].text.includes('/deliver/tokr2'));
   assert.equal((await run())[0].sent, 0);
 
   // A new date means a new reminder
   await call('PATCH', '/collections/r1', { expiresOn: dayFromNow(2) });
-  assert.equal((await run())[0].sent, 1);
+  assert.equal((await run())[0].sent, 2);
+
+  // Each of the two is remembered separately
+  await app.sql("UPDATE Collection SET photographerReminderSentAt = NULL WHERE id = 'r1'");
+  assert.deepEqual((await run())[1].map((mail) => mail.to), ['remind@example.test']);
 });
 
 test('an inquiry from a public profile is emailed to the photographer', async () => {

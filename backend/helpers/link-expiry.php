@@ -34,8 +34,9 @@ function linkExpiryDate(?string $expiresAt): ?string {
 }
 
 /**
- * Remind clients whose link stops working within EXPIRY_REMINDER_DAYS and who have not
- * finished yet: photos not chosen, or finished photos not downloaded. Once per date.
+ * Remind about links that stop working within EXPIRY_REMINDER_DAYS while the client has not
+ * finished: photos not chosen, or finished photos not downloaded. The client gets an email when
+ * the address is known, and the photographer always does. Once per date for each of them.
  *
  * @return array{sent: int, failed: int}
  */
@@ -47,53 +48,79 @@ function sendExpiryReminders(PDO $pdo): array {
 
     $stmt = $pdo->prepare("
         SELECT c.id, c.userId, c.name, c.status, c.clientEmail, c.clientName, c.clientLocale,
-               c.shareId, c.deliveryToken, c.expiresAt, u.locale, u.plan
+               c.shareId, c.deliveryToken, c.expiresAt, c.expiryReminderSentAt, c.photographerReminderSentAt,
+               u.locale, u.plan, u.email AS photographerEmail, u.name AS photographerName
         FROM `Collection` c
         JOIN `User` u ON c.userId = u.id
         WHERE c.expiresAt > ? AND c.expiresAt <= ?
-          AND c.expiryReminderSentAt IS NULL
+          AND (c.photographerReminderSentAt IS NULL
+               OR (c.expiryReminderSentAt IS NULL AND c.clientEmail IS NOT NULL))
           AND c.status IN ('SELECTING', 'DELIVERED')
           AND c.emailNotifications = 1
-          AND c.clientEmail IS NOT NULL
           AND c.isPortfolioOnly = 0
           AND u.status = 'ACTIVE'
         ORDER BY c.expiresAt
     ");
     $stmt->execute([$now, linkExpiryFromDate($lastDay->format('Y-m-d'))]);
 
-    $claim   = $pdo->prepare('UPDATE `Collection` SET expiryReminderSentAt = ? WHERE id = ? AND expiryReminderSentAt IS NULL');
-    $release = $pdo->prepare('UPDATE `Collection` SET expiryReminderSentAt = NULL WHERE id = ?');
-    $result  = ['sent' => 0, 'failed' => 0];
+    $result = ['sent' => 0, 'failed' => 0];
 
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $collection) {
-        if ((!UNLIMITED_ACCESS && $collection['plan'] !== 'PRO')
-            || !mayEmailClient($collection['userId'], $collection['clientEmail'])) {
+        if (!UNLIMITED_ACCESS && $collection['plan'] !== 'PRO') {
             continue;
         }
-        // Marked first, so two runs at the same time cannot send the email twice
-        $claim->execute([$now, $collection['id']]);
-        if ($claim->rowCount() === 0) {
-            continue;
-        }
-
         $isDelivery = $collection['status'] === 'DELIVERED';
-        try {
-            sendMailMessage(
+        $date = linkExpiryDate($collection['expiresAt']);
+
+        if ($collection['expiryReminderSentAt'] === null && !empty($collection['clientEmail'])
+            && mayEmailClient($collection['userId'], $collection['clientEmail'])) {
+            sendReminderOnce($pdo, $collection['id'], 'expiryReminderSentAt', $now, $result, fn() => sendMailMessage(
                 $isDelivery ? 'deliveryExpiring' : 'selectionExpiring',
                 [$collection['clientLocale'], $collection['locale']],
                 $collection['clientEmail'],
                 $collection['clientName'] ?? '',
                 'https://pixelforge.pro/' . ($isDelivery ? 'deliver/' . $collection['deliveryToken'] : 'share/' . $collection['shareId']),
                 $collection['name'],
-                linkExpiryDate($collection['expiresAt'])
-            );
-            $result['sent']++;
-        } catch (Throwable $e) {
-            $release->execute([$collection['id']]); // The next run tries again
-            $result['failed']++;
-            error_log("[expiry-reminders] Collection {$collection['id']}: " . $e->getMessage());
+                $date
+            ));
+        }
+
+        if ($collection['photographerReminderSentAt'] === null) {
+            sendReminderOnce($pdo, $collection['id'], 'photographerReminderSentAt', $now, $result, fn() => sendMailMessage(
+                $isDelivery ? 'clientNotDownloaded' : 'clientNotSelected',
+                [$collection['locale']],
+                $collection['photographerEmail'],
+                $collection['photographerName'] ?? '',
+                'https://pixelforge.pro/collection/' . $collection['id'],
+                $collection['name'],
+                $date
+            ));
         }
     }
 
     return $result;
+}
+
+/**
+ * Send one reminder and remember it in $column (a column name from this file, never user input).
+ *
+ * @param array{sent: int, failed: int} $result Counts are added here
+ */
+function sendReminderOnce(PDO $pdo, string $collectionId, string $column, string $now, array &$result, callable $send): void {
+    // Marked first, so two runs at the same time cannot send the email twice
+    $claim = $pdo->prepare("UPDATE `Collection` SET `$column` = ? WHERE id = ? AND `$column` IS NULL");
+    $claim->execute([$now, $collectionId]);
+    if ($claim->rowCount() === 0) {
+        return;
+    }
+
+    try {
+        $send();
+        $result['sent']++;
+    } catch (Throwable $e) {
+        // The next run tries again
+        $pdo->prepare("UPDATE `Collection` SET `$column` = NULL WHERE id = ?")->execute([$collectionId]);
+        $result['failed']++;
+        error_log("[expiry-reminders] Collection {$collectionId}, {$column}: " . $e->getMessage());
+    }
 }

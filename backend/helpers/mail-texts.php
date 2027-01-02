@@ -177,6 +177,46 @@ const MAIL_TEXTS = [
             'button'  => 'Скачать фотографии',
         ],
     ],
+    'clientNotSelected' => [
+        'lt' => [
+            'subject' => 'Klientas dar neišsirinko nuotraukų: {collection}',
+            'title'   => 'Klientas dar neišsirinko nuotraukų',
+            'body'    => 'Klientas dar nepateikė pasirinkimų kolekcijoje „{collection}“. Paskutinė diena, kai nuoroda veiks: {date}. Jei klientui reikia daugiau laiko, kolekcijos puslapyje nustatykite vėlesnę datą.',
+            'button'  => 'Atidaryti kolekciją',
+        ],
+        'en' => [
+            'subject' => 'The client has not chosen photos yet: {collection}',
+            'title'   => 'The client has not chosen photos yet',
+            'body'    => 'Your client has not submitted a selection for “{collection}” yet. The last day the link works: {date}. If the client needs more time, set a later date on the collection page.',
+            'button'  => 'View Collection',
+        ],
+        'ru' => [
+            'subject' => 'Клиент ещё не выбрал фотографии: {collection}',
+            'title'   => 'Клиент ещё не выбрал фотографии',
+            'body'    => 'Клиент ещё не отправил свой выбор в коллекции «{collection}». Последний день, когда ссылка работает: {date}. Если клиенту нужно больше времени, укажите более позднюю дату на странице коллекции.',
+            'button'  => 'Открыть коллекцию',
+        ],
+    ],
+    'clientNotDownloaded' => [
+        'lt' => [
+            'subject' => 'Klientas dar neatsisiuntė nuotraukų: {collection}',
+            'title'   => 'Klientas dar neatsisiuntė nuotraukų',
+            'body'    => 'Klientas dar neatsisiuntė nuotraukų iš kolekcijos „{collection}“. Paskutinė diena, kai nuoroda veiks: {date}. Jei klientui reikia daugiau laiko, kolekcijos puslapyje nustatykite vėlesnę datą.',
+            'button'  => 'Atidaryti kolekciją',
+        ],
+        'en' => [
+            'subject' => 'The client has not downloaded the photos: {collection}',
+            'title'   => 'The client has not downloaded the photos',
+            'body'    => 'Your client has not downloaded the photos from “{collection}” yet. The last day the link works: {date}. If the client needs more time, set a later date on the collection page.',
+            'button'  => 'View Collection',
+        ],
+        'ru' => [
+            'subject' => 'Клиент ещё не скачал фотографии: {collection}',
+            'title'   => 'Клиент ещё не скачал фотографии',
+            'body'    => 'Клиент ещё не скачал фотографии из коллекции «{collection}». Последний день, когда ссылка работает: {date}. Если клиенту нужно больше времени, укажите более позднюю дату на странице коллекции.',
+            'button'  => 'Открыть коллекцию',
+        ],
+    ],
     'photosDownloaded' => [
         'lt' => [
             'subject' => 'Klientas atsisiuntė nuotraukas: {collection}',
