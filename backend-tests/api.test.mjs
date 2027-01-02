@@ -638,6 +638,11 @@ test('the collections list can show only archived or only active ones, page by p
   assert.deepEqual(await list('archived=0&page=2'), [['list0'], 3, 2]);
   assert.deepEqual(await list('archived=1'), [['list3', 'list1'], 2, 1]);
   assert.deepEqual(await list(''), [['list4', 'list3'], 5, 3]);
+
+  // The list offers to deliver only collections with finished photos
+  await addPhoto('EditedPhoto', 'listp', 'list4');
+  const { collections } = (await call('GET', '/collections?limit=2')).json;
+  assert.deepEqual(collections.map((c) => c.editedCount), [1, 0]);
 });
 
 test('archiving closes the client link, and restoring opens it without an email', async () => {

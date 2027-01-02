@@ -86,7 +86,8 @@ try {
                      WHEN c.status IN ('DELIVERED','DOWNLOADED','ARCHIVED') AND COALESCE(epc.editedCount, 0) > 0
                        THEN epc.editedCount
                      ELSE COALESCE(pc.photoCount, 0)
-                   END as photoCount
+                   END as photoCount,
+                   COALESCE(epc.editedCount, 0) as editedCount
             FROM `Collection` c
             LEFT JOIN `Photo` p ON c.coverPhotoId = p.id
             LEFT JOIN (

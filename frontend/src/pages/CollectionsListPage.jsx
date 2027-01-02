@@ -11,8 +11,8 @@ import Dropdown from "../components/primitives/Dropdown";
 import CollectionCard from "../components/primitives/CollectionCard";
 import CreateCollectionModal from "../components/CreateCollectionModal";
 import ConfirmModal from "../components/primitives/ConfirmModal";
-import BulkArchiveBar from "../components/collection/BulkArchiveBar";
-import { useBulkArchive } from "../hooks/useBulkArchive";
+import BulkStatusBar from "../components/collection/BulkStatusBar";
+import { useBulkStatus } from "../hooks/useBulkStatus";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
 import { photoUrl } from "../utils/photoUrl";
@@ -82,7 +82,8 @@ function CollectionsListPage() {
 
   const totalCount = pagination?.total ?? collections.length;
 
-  const fetchCollections = useCallback(async () => {
+  /** A refresh keeps the shown collections when it fails. */
+  const fetchCollections = useCallback(async ({ isRefresh = false } = {}) => {
     const request = ++lastRequest.current;
     setLoading(true);
     const params = new URLSearchParams();
@@ -95,9 +96,12 @@ function CollectionsListPage() {
     const { data, error: fetchError } = await api.get(`/collections?${params}`);
     if (request !== lastRequest.current) return; // The tab, page or search has changed meanwhile
 
-    if (fetchError) {
+    if (fetchError && isRefresh) {
+      toast.error(`${t('collections.error')} ${fetchError}`);
+    } else if (fetchError) {
       setError(fetchError);
     } else if (data?.status === "OK") {
+      setError(null);
       setCollections(data.collections);
       setPagination(data.pagination ?? null);
       if (!isArchive && !debouncedSearch) setActiveCount(data.pagination?.total ?? data.collections.length);
@@ -108,15 +112,18 @@ function CollectionsListPage() {
     }
 
     setLoading(false);
-  }, [page, debouncedSearch, sort, isArchive]);
+  }, [page, debouncedSearch, sort, isArchive, t]);
 
+  // Saving several collections takes time, and the page or search can change meanwhile
+  const latestFetch = useRef(fetchCollections);
   useEffect(() => {
+    latestFetch.current = fetchCollections;
     fetchCollections();
   }, [fetchCollections]);
 
-  const bulk = useBulkArchive({ collections, isArchive, onDone: (count) => {
+  const bulk = useBulkStatus({ collections, isArchive, onDone: (count) => {
     if (!isArchive) setActiveCount((prev) => Math.max(0, prev - count));
-    return fetchCollections();
+    return latestFetch.current({ isRefresh: true });
   } });
 
   const showTab = (tab) => {
@@ -532,10 +539,10 @@ function CollectionsListPage() {
       {bulk.isMarkMode && (
         <>
           {/* Room to scroll the last collections above the bar */}
-          <div className="h-28" aria-hidden="true" />
-          <BulkArchiveBar
-            collections={bulk.markedCollections}
-            isArchive={isArchive}
+          <div className="h-44 md:h-28" aria-hidden="true" />
+          <BulkStatusBar
+            count={bulk.markedCount}
+            actions={bulk.actions}
             isSaving={bulk.isSaving}
             onMarkAll={bulk.markAll}
             onCancel={bulk.exitMarkMode}

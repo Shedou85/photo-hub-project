@@ -104,6 +104,12 @@ function generateWatermarkedThumbnails(PDO $pdo, string $collectionId): int
 
     $successCount = 0;
 
+    // Several collections can be sent at once; one at a time keeps the server free for other requests
+    $lock = fopen(sys_get_temp_dir() . '/watermark-thumbnails.lock', 'c');
+    if ($lock) {
+        flock($lock, LOCK_EX);
+    }
+
     foreach ($photos as $photo) {
         $photoId       = $photo['id'];
         $thumbnailPath = $photo['thumbnailPath'];
@@ -166,5 +172,8 @@ function generateWatermarkedThumbnails(PDO $pdo, string $collectionId): int
         }
     }
 
+    if ($lock) {
+        fclose($lock);
+    }
     return $successCount;
 }

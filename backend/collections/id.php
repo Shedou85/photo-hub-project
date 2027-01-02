@@ -317,8 +317,12 @@ try {
         // Post-response processing for SELECTING and DELIVERED transitions
         if (array_key_exists('status', $data) && in_array($data['status'], ['SELECTING', 'DELIVERED'])) {
             // Flush response to client before heavy processing
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
+            session_write_close(); // The next request of the same user must not wait for this work
+            ignore_user_abort(true);
+            set_time_limit(300);
+            $finish = current(array_filter(['fastcgi_finish_request', 'litespeed_finish_request'], 'function_exists'));
+            if ($finish) {
+                $finish();
             } else {
                 if (!headers_sent()) header('Connection: close');
                 if (ob_get_level() > 0) ob_end_flush();
@@ -358,17 +362,6 @@ try {
             }
 
             if ($data['status'] === 'SELECTING') {
-                $userStmt = $pdo->prepare("SELECT plan FROM `User` WHERE id = ? LIMIT 1");
-                $userStmt->execute([$userId]);
-                $userData = $userStmt->fetch(PDO::FETCH_ASSOC);
-                if (UNLIMITED_ACCESS || ($userData && $userData['plan'] === 'PRO')) {
-                    try {
-                        generateWatermarkedThumbnails($pdo, $collectionId);
-                    } catch (\Throwable $e) {
-                        error_log('[id.php] Watermark generation failed for collection ' . $collectionId . ': ' . $e->getMessage());
-                    }
-                }
-
                 // Send selection-ready email to client
                 try {
                     $notifStmt = $pdo->prepare("
@@ -397,6 +390,18 @@ try {
                     }
                 } catch (\Throwable $e) {
                     error_log('[id.php] Selection-ready notification failed: ' . $e->getMessage());
+                }
+
+                // After the email, because this can take minutes. Until then the gallery shows previews made on request.
+                $userStmt = $pdo->prepare("SELECT plan FROM `User` WHERE id = ? LIMIT 1");
+                $userStmt->execute([$userId]);
+                $userData = $userStmt->fetch(PDO::FETCH_ASSOC);
+                if (UNLIMITED_ACCESS || ($userData && $userData['plan'] === 'PRO')) {
+                    try {
+                        generateWatermarkedThumbnails($pdo, $collectionId);
+                    } catch (\Throwable $e) {
+                        error_log('[id.php] Watermark generation failed for collection ' . $collectionId . ': ' . $e->getMessage());
+                    }
                 }
             }
         }

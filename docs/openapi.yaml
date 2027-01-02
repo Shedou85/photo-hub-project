@@ -2127,7 +2127,7 @@ components:
         createdAt: { $ref: '#/components/schemas/DbTime' }
     CollectionListItem:
       type: object
-      required: [id, name, status, shareId, photoCount, coverPhotoPath, createdAt, updatedAt]
+      required: [id, name, status, shareId, photoCount, editedCount, coverPhotoPath, createdAt, updatedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -2139,6 +2139,7 @@ components:
         coverPhotoId: { type: [string, 'null'] }
         coverPhotoPath: { type: [string, 'null'] }
         photoCount: { type: integer, description: 'From DELIVERED on, the finished photos if there are any' }
+        editedCount: { type: integer, description: Finished photos }
         selectionLimit: { type: [integer, 'null'] }
         emailNotifications: { $ref: '#/components/schemas/Flag' }
         isPortfolioOnly: { $ref: '#/components/schemas/Flag' }
