@@ -443,3 +443,72 @@ test('a copied collection gets the settings but nothing about the client', async
   assert.equal((await other('POST', '/collections', { name: 'Copy', copySettingsFrom: 'orig' })).status, 404);
   assert.equal((await other('GET', '/collections')).json.collections.length, 0);
 });
+
+test('several photos are deleted at once, with their files', async () => {
+  await addUser('bulk');
+  await addUser('bulkother');
+  await addCollection('bulkc', 'bulk', 'SELECTING', { coverPhotoId: 'bulk1' });
+  await addCollection('bulkotherc', 'bulkother', 'SELECTING');
+  const files = [];
+  for (const [index, id] of ['bulk1', 'bulk2', 'bulk3', 'bulk4'].entries()) {
+    files.push(await addPhoto('Photo', id, 'bulkc'));
+    // bulk4 comes first among the photos that stay
+    await app.sql(`UPDATE Photo SET \`order\` = ${[0, 1, 3, 2][index]} WHERE id = '${id}'`);
+  }
+  const watermarked = 'collections/bulkc/watermarked/bulk1_wm.jpg';
+  await app.putJpeg(watermarked);
+  const foreign = await addPhoto('Photo', 'bulkforeign', 'bulkotherc');
+  const call = await signIn('bulk');
+
+  const response = await call('POST', '/collections/bulkc/photos/delete', { photoIds: ['bulk1', 'bulk2', 'bulkforeign'] });
+  assert.equal(response.status, 200, response.text);
+  assert.deepEqual(response.json.deletedIds.sort(), ['bulk1', 'bulk2']);
+  assert.equal(response.json.coverPhotoId, 'bulk4');
+
+  const left = await app.sql("SELECT id FROM Photo WHERE id LIKE 'bulk%' ORDER BY id");
+  assert.deepEqual(left.map((row) => row.id), ['bulk3', 'bulk4', 'bulkforeign']);
+  assert.equal((await app.sql("SELECT coverPhotoId FROM Collection WHERE id = 'bulkc'"))[0].coverPhotoId, 'bulk4');
+  for (const key of [...files[0], ...files[1], watermarked]) assert.equal(app.hasFile(key), false, key);
+  for (const key of [...files[2], ...files[3], ...foreign]) assert.equal(app.hasFile(key), true, key);
+
+  // The cover stays when it is not among the deleted photos, and is empty without photos
+  const second = await call('POST', '/collections/bulkc/photos/delete', { photoIds: ['bulk3'] });
+  assert.equal(second.json.coverPhotoId, 'bulk4');
+  const last = await call('POST', '/collections/bulkc/photos/delete', { photoIds: ['bulk4'] });
+  assert.equal(last.json.coverPhotoId, null);
+});
+
+test('deleting several photos checks the list and the owner', async () => {
+  await addUser('bulkcheck');
+  await addUser('bulkstranger');
+  await addCollection('bulkcheckc', 'bulkcheck', 'DRAFT');
+  await addPhoto('Photo', 'bulkcheck1', 'bulkcheckc');
+  const url = '/collections/bulkcheckc/photos/delete';
+
+  assert.equal((await app.browser()('POST', url, { photoIds: ['bulkcheck1'] })).status, 401);
+  assert.equal((await (await signIn('bulkstranger'))('POST', url, { photoIds: ['bulkcheck1'] })).status, 404);
+
+  const call = await signIn('bulkcheck');
+  const tooMany = Array.from({ length: 501 }, (_, i) => `p${i}`);
+  for (const photoIds of [undefined, [], 'bulkcheck1', ['../x'], [['bulkcheck1']], tooMany]) {
+    assert.equal((await call('POST', url, { photoIds })).status, 400, JSON.stringify(photoIds)?.slice(0, 40));
+  }
+  assert.equal((await app.sql("SELECT id FROM Photo WHERE id = 'bulkcheck1'")).length, 1);
+});
+
+test('an admin sees what the client chose before deleting photos, others do not', async () => {
+  await addUser('pickowner');
+  await addUser('pickstranger');
+  await addUser('pickadmin', { role: 'ADMIN' });
+  await addCollection('pickc', 'pickowner', 'SELECTING');
+  await addPhoto('Photo', 'pick1', 'pickc');
+  await insert('Selection', { id: 'picksel', collectionId: 'pickc', photoId: 'pick1', label: 'FAVORITE', createdAt: '2026-01-01' });
+
+  const url = '/collections/pickc/selections';
+  for (const id of ['pickowner', 'pickadmin']) {
+    const response = await (await signIn(id))('GET', url);
+    assert.deepEqual(response.json?.selections?.map((row) => row.photoId), ['pick1'], id);
+  }
+  assert.equal((await (await signIn('pickstranger'))('GET', url)).status, 404);
+  assert.equal((await (await signIn('pickadmin'))('DELETE', `${url}/pick1`)).status, 404);
+});

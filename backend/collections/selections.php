@@ -36,9 +36,11 @@ $method = $_SERVER['REQUEST_METHOD'];
 try {
     $pdo = getDbConnection();
 
-    // Verify collection ownership
-    $stmt = $pdo->prepare("SELECT id, selectionLimit FROM `Collection` WHERE id = ? AND userId = ? LIMIT 1");
-    $stmt->execute([$collectionId, $userId]);
+    // Verify collection ownership. Admins may read: they can open any collection and delete its
+    // photos, and have to see what the client chose.
+    $isAdminRead = $method === 'GET' && ($_SESSION['role'] ?? '') === 'ADMIN';
+    $stmt = $pdo->prepare("SELECT id, selectionLimit FROM `Collection` WHERE id = ?" . ($isAdminRead ? '' : ' AND userId = ?') . " LIMIT 1");
+    $stmt->execute($isAdminRead ? [$collectionId] : [$collectionId, $userId]);
     $collectionRow = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$collectionRow) {
         http_response_code(404);

@@ -6,6 +6,8 @@ require_once __DIR__ . '/../helpers/account-limits.php';
 require_once __DIR__ . '/../helpers/r2.php';
 require_once __DIR__ . '/../helpers/watermark.php';
 
+const MAX_PHOTOS_PER_DELETE = 500;
+
 header('Content-Type: application/json');
 
 if (!startSessionWithTimeout() || !isset($_SESSION['user_id'])) {
@@ -68,6 +70,69 @@ try {
         $editedPhotos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         echo json_encode(["status" => "OK", "photos" => $photos, "editedPhotos" => $editedPhotos]);
+        exit;
+    }
+
+    // POST /collections/{id}/photos/delete: several photos at once
+    if ($method === 'POST' && $photoId === 'delete') {
+        $data = json_decode(file_get_contents('php://input'), true);
+        $photoIds = $data['photoIds'] ?? null;
+
+        $isValidList = is_array($photoIds) && count($photoIds) >= 1 && count($photoIds) <= MAX_PHOTOS_PER_DELETE;
+        foreach ($isValidList ? $photoIds : [] as $candidate) {
+            if (!is_string($candidate) || !isValidId($candidate)) {
+                $isValidList = false;
+                break;
+            }
+        }
+        if (!$isValidList) {
+            http_response_code(400);
+            echo json_encode(["error" => "Invalid photo list."]);
+            exit;
+        }
+
+        // Photos that are already gone or belong to another collection are left out
+        $photoIds = array_values(array_unique($photoIds));
+        $placeholders = implode(',', array_fill(0, count($photoIds), '?'));
+        $stmt = $pdo->prepare("SELECT id, storagePath, thumbnailPath FROM `Photo` WHERE collectionId = ? AND id IN ($placeholders)");
+        $stmt->execute([$collectionId, ...$photoIds]);
+        $photos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $deletedIds = array_column($photos, 'id');
+
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("SELECT coverPhotoId FROM `Collection` WHERE id = ? LIMIT 1");
+        $stmt->execute([$collectionId]);
+        $coverPhotoId = $stmt->fetchColumn() ?: null;
+
+        // Client selections of these photos go with them (foreign key)
+        $pdo->prepare("DELETE FROM `Photo` WHERE collectionId = ? AND id IN ($placeholders)")
+            ->execute([$collectionId, ...$photoIds]);
+
+        if ($coverPhotoId !== null && in_array($coverPhotoId, $deletedIds, true)) {
+            $stmt = $pdo->prepare("SELECT id FROM `Photo` WHERE collectionId = ? ORDER BY COALESCE(`order`, 999999) ASC, createdAt ASC LIMIT 1");
+            $stmt->execute([$collectionId]);
+            $coverPhotoId = $stmt->fetchColumn() ?: null;
+            $pdo->prepare("UPDATE `Collection` SET coverPhotoId = ?, updatedAt = ? WHERE id = ?")
+                ->execute([$coverPhotoId, date('Y-m-d H:i:s.v'), $collectionId]);
+        }
+        $pdo->commit();
+
+        // Files go last, so a page never shows missing photos. The photos are already deleted
+        // here, so a storage failure is logged and not reported as a failed delete.
+        $keys = [];
+        foreach ($photos as $photo) {
+            $keys[] = $photo['storagePath'];
+            $keys[] = $photo['thumbnailPath'];
+            $keys[] = "collections/{$collectionId}/watermarked/{$photo['id']}_wm.jpg";
+            $keys[] = "collections/{$collectionId}/watermarked/{$photo['id']}_wm_full.jpg";
+        }
+        try {
+            r2DeleteBatch(array_values(array_filter($keys)));
+        } catch (Throwable $e) {
+            error_log("Photo files left in R2 after delete, collection {$collectionId}: " . $e->getMessage());
+        }
+
+        echo json_encode(["status" => "OK", "deletedIds" => $deletedIds, "coverPhotoId" => $coverPhotoId]);
         exit;
     }
 

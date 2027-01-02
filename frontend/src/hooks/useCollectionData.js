@@ -29,7 +29,9 @@ export function useCollectionData(id) {
     const { data, error: fetchError } = await api.get(`/collections/${id}/selections`);
     if (!fetchError && data?.status === "OK") {
       setSelections(data.selections || []);
+      return true;
     }
+    return false;
   }, [id]);
 
   const fetchEditedPhotos = useCallback(async () => {
@@ -122,7 +124,7 @@ export function useCollectionData(id) {
   return {
     collection, setCollection,
     loading, error,
-    selections,
+    selections, setSelections, fetchSelections,
     editedPhotos, setEditedPhotos, fetchEditedPhotos,
     handleStartSelecting,
     handleArchive,

@@ -172,7 +172,7 @@ cd backend && composer install
 | **Email/Password** | `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password` | `auth/` |
 | **Profile** | `/profile/me` (PATCH), `/profile/stats` (GET) | `profile/` |
 | **Collections** | CRUD `/collections`, `/collections/{id}` | `_collections/` |
-| **Photos** | `/collections/{id}/photos`, `/collections/{id}/edited`, `/collections/{id}/cover`, `/collections/{id}/reorder` (PRO) | `_collections/` |
+| **Photos** | `/collections/{id}/photos`, `/collections/{id}/photos/delete` (POST, several at once), `/collections/{id}/edited`, `/collections/{id}/cover`, `/collections/{id}/reorder` (PRO) | `_collections/` |
 | **Selections** | `/collections/{id}/selections` | `_collections/` |
 | **Delivery** | `/collections/{id}/delivery`, `/deliver/{token}`, `/deliver/{token}/zip`, `/deliver/{token}/photo/{id}` | `_collections/` |
 | **Share** | `/share/{shareId}`, `/share/{shareId}/selections`, `/share/{shareId}/preview/{id}` (watermarked, PRO) | `_collections/` |

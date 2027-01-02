@@ -12,6 +12,7 @@ import Accordion from '../components/Accordion';
 import SEO from '../components/SEO';
 import PromotionalConsentModal from '../components/collection/PromotionalConsentModal';
 import SortablePhotoGrid from '../components/collection/SortablePhotoGrid';
+import BulkDeleteBar from '../components/collection/BulkDeleteBar';
 import CollectionAnalytics from '../components/collection/CollectionAnalytics';
 import OptimizedImage from '../components/primitives/OptimizedImage';
 import { api } from '../lib/api';
@@ -20,6 +21,7 @@ import { usePhotoUpload } from '../hooks/usePhotoUpload';
 import { useLightbox } from '../hooks/useLightbox';
 import { usePhotoFiltering } from '../hooks/usePhotoFiltering';
 import { usePhotoReorder } from '../hooks/usePhotoReorder';
+import { useBulkPhotoDelete } from '../hooks/useBulkPhotoDelete';
 import { useImageLoadingSet } from '../hooks/useImageLoading';
 import { downloadCopyScript, isWindows } from '../utils/copyScript';
 import { photoUrl } from '../utils/photoUrl';
@@ -40,7 +42,7 @@ function CollectionDetailsPage() {
   const {
     collection, setCollection,
     loading, error,
-    selections,
+    selections, setSelections, fetchSelections,
     editedPhotos, fetchEditedPhotos,
     handleStartSelecting,
     handleArchive,
@@ -74,6 +76,12 @@ function CollectionDetailsPage() {
     isReorderMode, isPro, isSaving: isReorderSaving,
     enterReorderMode, cancelReorder, handleDragEnd, saveOrder, hasOrderChanged,
   } = usePhotoReorder(id, photos, setPhotos, user?.plan);
+
+  const {
+    isMarkMode, markedIds, isDeleting: isDeletingMarked,
+    enterMarkMode, exitMarkMode, toggleMark, markAll, deleteMarked,
+  } = useBulkPhotoDelete(id, { status: collection?.status, visiblePhotos: filteredPhotos, setPhotos, setCollection, setSelections });
+  const markedChosenByClient = [...markedIds].filter((photoId) => ['SELECTED', 'FAVORITE'].includes(photoLabelMap.get(photoId))).length;
 
   // Local UI state
   const [dragOver, setDragOver] = useState(false);
@@ -1259,10 +1267,10 @@ function CollectionDetailsPage() {
             {!isReorderMode ? (
               <button
                 onClick={enterReorderMode}
-                disabled={!isPro || filter !== 'all'}
+                disabled={!isPro || filter !== 'all' || isMarkMode}
                 title={!isPro ? t('collection.reorderProOnly') : filter !== 'all' ? t('collection.reorderFilterWarning') : undefined}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                  isPro && filter === 'all'
+                  isPro && filter === 'all' && !isMarkMode
                     ? 'bg-white/[0.06] text-white/70 border-white/10 hover:bg-white/[0.1] cursor-pointer'
                     : 'bg-white/[0.03] text-white/30 border-white/[0.06] cursor-not-allowed'
                 }`}
@@ -1295,6 +1303,17 @@ function CollectionDetailsPage() {
                 </button>
               </>
             )}
+            {!isReorderMode && !isMarkMode && (
+              <button
+                onClick={enterMarkMode}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border bg-white/[0.06] text-white/70 border-white/10 hover:bg-white/[0.1] cursor-pointer transition-colors"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 12l3 3 5-6" />
+                </svg>
+                {t('collection.markPhotos')}
+              </button>
+            )}
           </div>
 
           <SortablePhotoGrid
@@ -1305,11 +1324,13 @@ function CollectionDetailsPage() {
               const photoIndex = photos.findIndex(p => p.id === photo.id);
               return (
                 <div key={photo.id} className="relative group aspect-square rounded-sm overflow-hidden bg-white/[0.06]">
-                  {/* Thumbnail — click opens lightbox */}
+                  {/* Thumbnail — click opens lightbox, or marks the photo in mark mode */}
                   <button
-                    onClick={() => lightbox.open(photoIndex)}
-                    className="w-full h-full block border-none p-0 bg-transparent cursor-zoom-in"
+                    onClick={(e) => (isMarkMode ? toggleMark(photo.id, e.shiftKey) : lightbox.open(photoIndex))}
+                    disabled={isDeletingMarked}
+                    className={`w-full h-full block border-none p-0 bg-transparent ${isMarkMode ? 'cursor-pointer select-none' : 'cursor-zoom-in'}`}
                     aria-label={photo.filename}
+                    aria-pressed={isMarkMode ? markedIds.has(photo.id) : undefined}
                   >
                     <OptimizedImage
                       src={photoUrl(photo.thumbnailPath ?? photo.storagePath)}
@@ -1359,8 +1380,20 @@ function CollectionDetailsPage() {
                       </span>
                     </div>
                   )}
+                  {/* Mark in mark mode */}
+                  {isMarkMode && (
+                    <div className={`absolute inset-0 pointer-events-none ${markedIds.has(photo.id) ? 'bg-indigo-500/30 ring-4 ring-inset ring-indigo-500' : ''}`}>
+                      <div className={`absolute bottom-2 right-2 w-7 h-7 rounded-md border-2 flex items-center justify-center shadow-md ${markedIds.has(photo.id) ? 'bg-indigo-500 border-indigo-500' : 'bg-black/50 border-white/80'}`}>
+                        {markedIds.has(photo.id) && (
+                          <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {/* Action overlay -- visible on hover (desktop) and focus-within (keyboard/touch) */}
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex flex-col items-end justify-start gap-1 p-1 pointer-events-none">
+                  {!isMarkMode && <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex flex-col items-end justify-start gap-1 p-1 pointer-events-none">
                     {/* Delete button */}
                     <button
                       onClick={(e) => { e.stopPropagation(); handleDeletePhoto(photo.id); }}
@@ -1381,12 +1414,28 @@ function CollectionDetailsPage() {
                         ★
                       </button>
                     )}
-                  </div>
+                  </div>}
                 </div>
               );
             }}
           />
         </Accordion>
+      )}
+
+      {isMarkMode && photos.length > 0 && (
+        <>
+        {/* Room to scroll the last photos above the bar */}
+        <div className="h-28" aria-hidden="true" />
+        <BulkDeleteBar
+          markedCount={markedIds.size}
+          chosenByClientCount={markedChosenByClient}
+          isDeleting={isDeletingMarked}
+          onMarkAll={markAll}
+          onCancel={exitMarkMode}
+          onBeforeConfirm={fetchSelections}
+          onDelete={deleteMarked}
+        />
+        </>
       )}
 
       {!isPortfolioOnly && editedPhotos.length > 0 && ['DELIVERED', 'DOWNLOADED'].includes(collection.status) && (
