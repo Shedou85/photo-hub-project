@@ -237,6 +237,82 @@ test('collection emails use the language of the client and of the photographer',
   for (const mail of mails) assert.doesNotMatch(mail.html, /<b>/);
 });
 
+test('the photographer sees what became of the client email, and can send it again', async () => {
+  await app.clearRateLimits();
+  app.takeMails();
+  await addUser('sender');
+  await addUser('nosy');
+  await addCollection('mailed', 'sender', 'DRAFT', { clientEmail: 'kid@example.test', clientLocale: 'en', emailNotifications: 1, isPortfolioOnly: 0 });
+  const call = await signIn('sender');
+  const url = '/collections/mailed';
+  const last = async () => (await call('GET', url)).json.collection.lastClientEmail;
+  const send = async () => (await call('POST', `${url}/client-email`)).json;
+
+  assert.equal(await last(), null);
+  assert.equal((await send()).error, 'CLIENT_EMAIL_NOT_POSSIBLE'); // A draft has nothing to show
+  const changed = (await call('PATCH', url, { status: 'SELECTING' })).json.collection.lastClientEmail;
+  assert.deepEqual([changed.status, changed.to], ['SENDING', 'kid@example.test']);
+  assert.equal((await last()).status, 'SENT');
+  assert.ok(Math.abs(new Date((await last()).at) - Date.now()) < 60_000);
+
+  app.setMailDown(true);
+  assert.equal((await send()).lastClientEmail.status, 'FAILED');
+  app.setMailDown(false);
+
+  // A corrected address, with the automatic emails off
+  await call('PATCH', url, { clientEmail: 'kit@example.test', emailNotifications: false });
+  assert.deepEqual([(await last()).status, (await last()).to], ['FAILED', 'kid@example.test']);
+  app.takeMails();
+  const sent = (await send()).lastClientEmail;
+  assert.deepEqual([sent.status, sent.to], ['SENT', 'kit@example.test']);
+  assert.deepEqual(app.takeMails().map((mail) => mail.to), ['kit@example.test']);
+
+  for (let i = 0; i < 9; i++) assert.equal((await send()).lastClientEmail.status, 'SENT');
+  assert.equal((await send()).lastClientEmail.status, 'LIMIT');
+
+  // Two requests at once send one email; a script that died does not block for ever
+  const seconds = (ago) => new Date(Date.now() - ago * 1000).toISOString().slice(0, 23).replace('T', ' ');
+  await app.sql(`UPDATE Collection SET clientEmailStatus = 'SENDING', clientEmailAt = '${seconds(10)}' WHERE id = 'mailed'`);
+  assert.equal((await send()).error, 'CLIENT_EMAIL_SENDING');
+  await app.sql(`UPDATE Collection SET clientEmailAt = '${seconds(130)}' WHERE id = 'mailed'`);
+  assert.equal((await last()).status, 'FAILED');
+  assert.equal((await send()).lastClientEmail.status, 'LIMIT');
+
+  await app.sql("UPDATE Collection SET expiresAt = '2026-01-01 00:00:00' WHERE id = 'mailed'");
+  assert.equal((await send()).error, 'LINK_EXPIRED');
+  assert.equal((await (await signIn('nosy'))('POST', `${url}/client-email`)).status, 404);
+  assert.equal((await app.browser()('POST', `${url}/client-email`)).status, 401);
+
+  // The next stage has its own email; here the automatic one is off
+  await call('PATCH', url, { status: 'REVIEWING' });
+  assert.equal((await call('PATCH', url, { status: 'DELIVERED' })).json.collection.lastClientEmail, null);
+  await app.clearRateLimits();
+  await send();
+  assert.match(app.takeMails().at(-1).text, /\/deliver\//);
+
+  // Restored from the archive: quietly, or with a new email
+  await call('PATCH', url, { emailNotifications: true });
+  await call('PATCH', url, { status: 'ARCHIVED' });
+  await call('PATCH', url, { status: 'DOWNLOADED' });
+  assert.equal((await last()).status, 'SENT');
+  assert.equal(app.takeMails().length, 0);
+  await call('PATCH', url, { status: 'ARCHIVED' });
+  await call('PATCH', url, { status: 'DELIVERED' });
+  assert.equal((await last()).status, 'SENT');
+  assert.deepEqual(app.takeMails().map((mail) => mail.to), ['kit@example.test']);
+
+  // The result of an older email does not replace that of a newer one
+  await app.sql(`UPDATE Collection SET clientEmailStatus = 'SENDING', clientEmailAt = '${seconds(1)}' WHERE id = 'mailed'`);
+  await app.runCode("<?php require '/app/db.php'; require '/app/helpers/client-email.php'; sendClientEmail(getDbConnection(), 'mailed', '2027-01-01 00:00:00.000');");
+  assert.equal(app.takeMails().length, 1);
+  assert.equal((await last()).status, 'SENDING');
+
+  // An admin starts a stage without an email
+  await addUser('mailadmin', { role: 'ADMIN' });
+  await (await signIn('mailadmin'))('PATCH', '/admin/collections/mailed/status', { status: 'SELECTING' });
+  assert.equal(await last(), null);
+});
+
 test('every email exists in every language', async () => {
   const missing = await app.runCode(`<?php
     require '/app/helpers/locale.php';

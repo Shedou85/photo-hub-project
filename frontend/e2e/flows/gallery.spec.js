@@ -75,6 +75,19 @@ test('a photo that was not uploaded is named and can be sent again', async ({ pa
   expect(server.photos).toHaveLength(2);
 });
 
+test('an email that did not reach the client can be sent again', async ({ page, server }) => {
+  server.addCollection({
+    status: 'SELECTING', clientEmail: 'client@example.test',
+    lastClientEmail: { status: 'FAILED', at: '2027-01-02T09:00:00Z', to: 'client@example.test' },
+  });
+  await signIn(page);
+  await expect(page).toHaveURL('/collections');
+  await page.goto('/collection/c1');
+  await expect(page.getByText('The email to client@example.test could not be sent.')).toBeVisible();
+  await button(page, 'Send again').click();
+  await expect(page.getByText('Email sent to client@example.test')).toBeVisible();
+});
+
 test('a wrong password does not sign in', async ({ page }) => {
   await signIn(page, 'wrong');
   await expect(page.getByText('Invalid email or password.')).toBeVisible();

@@ -634,7 +634,6 @@
     "emailNotificationsSaveError": "Nepavyko atnaujinti pranešimų nustatymų",
     "emailNotificationsProOnly": "El. pašto pranešimai galimi su Profesionaliu planu",
     "emailNotificationsNoEmail": "Nurodykite kliento el. paštą, kad jis gautų pranešimą apie paruoštas nuotraukas",
-    "shareLinkSentByEmail": "Galerijos nuoroda išsiųsta kliento el. paštu",
     "analytics": {
       "title": "Kolekcijos analitika",
       "subtitle": "Kliento įsitraukimo įžvalgos",
@@ -668,6 +667,19 @@
     "photoDeleteFailed": "Nepavyko ištrinti nuotraukos.",
     "accountPhotoLimit": "Jūsų paskyroje pasiekta {{limit}} nuotraukų riba. Ištrinkite nebereikalingas kolekcijas.",
     "clientEmailInvalid": "Įveskite teisingą kliento el. pašto adresą."
+  },
+  "clientEmail": {
+    "SENDING": "Laiškas siunčiamas…",
+    "SENT": "Laiškas išsiųstas {{email}}, {{time}}",
+    "FAILED": "Laiško {{email}} išsiųsti nepavyko. Bandykite dar kartą arba nusiųskite nuorodą patys.",
+    "LIMIT": "Laiškas {{email}} neišsiųstas: pasiekta dienos laiškų riba. Bandykite rytoj arba nusiųskite nuorodą patys.",
+    "send": "Siųsti nuorodą klientui laišku",
+    "sendAgain": "Siųsti dar kartą",
+    "sendError": "Nepavyko išsiųsti laiško. Bandykite dar kartą.",
+    "alreadySending": "Laiškas jau siunčiamas.",
+    "linkExpired": "Nuoroda nebegalioja. Pirma pakeiskite jos paskutinę dieną.",
+    "notYours": "Ši kolekcija ne jūsų paskyroje, todėl jos laiško išsiųsti negalite.",
+    "noAddress": "Kliento el. paštas neįrašytas, todėl nuorodą nusiųskite patys."
   },
   "linkExpiry": {
     "title": "Nuorodos galiojimas",

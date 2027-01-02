@@ -103,6 +103,7 @@ class PHPMailer {
     function addReplyTo($email, $name = '') { $this->replyTo = $email; }
     function __call($method, $arguments) {}
     function send() {
+        if (file_exists('/mail-down')) throw new \\Exception('SMTP connect() failed');
         file_put_contents('/mails.jsonl', json_encode(['to' => $this->to, 'replyTo' => $this->replyTo, 'subject' => $this->Subject, 'html' => $this->Body, 'text' => $this->AltBody]) . "\\n", FILE_APPEND);
         return true;
     }
@@ -222,6 +223,7 @@ export async function startBackend() {
       return lines;
     },
     clearRateLimits: () => runCode("<?php array_map('unlink', glob(sys_get_temp_dir() . '/photohub_ratelimit/*'));"),
+    setMailDown: (isDown) => (isDown ? php.writeFile('/mail-down', '') : php.unlink('/mail-down')),
     /** Emails sent since the last call. */
     takeMails: () => {
       if (!php.fileExists('/mails.jsonl')) return [];

@@ -49,10 +49,6 @@ export function useCollectionData(id) {
       setCollection(data.collection);
       trackEvent('gallery_sent');
       toast.success(t('collection.statusUpdated'));
-      const c = data.collection;
-      if (c.emailNotifications && c.clientEmail) {
-        toast.info(t('collection.shareLinkSentByEmail'));
-      }
     } else {
       toast.error(t('collection.statusUpdateError'));
     }

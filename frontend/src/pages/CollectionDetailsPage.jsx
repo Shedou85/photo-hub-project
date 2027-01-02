@@ -14,6 +14,7 @@ import PromotionalConsentModal from '../components/collection/PromotionalConsent
 import SortablePhotoGrid from '../components/collection/SortablePhotoGrid';
 import BulkDeleteBar from '../components/collection/BulkDeleteBar';
 import UploadFailures from '../components/collection/UploadFailures';
+import ClientEmailStatus from '../components/collection/ClientEmailStatus';
 import CollectionAnalytics from '../components/collection/CollectionAnalytics';
 import OptimizedImage from '../components/primitives/OptimizedImage';
 import { api } from '../lib/api';
@@ -128,6 +129,9 @@ function CollectionDetailsPage() {
   const closeUploadZone = ({ uploadedCount, isLast }) => {
     if (uploadedCount > 0 && isLast) setShowUploadZone(false);
   };
+
+  const handleClientEmailChange = useCallback(
+    (lastClientEmail) => setCollection((prev) => ({ ...prev, lastClientEmail })), [setCollection]);
 
   const handleFileChange = (e) => {
     originals.upload(e.target.files, closeUploadZone);
@@ -366,6 +370,7 @@ function CollectionDetailsPage() {
 
   // Uploaded finished, only for the public profile: no client and no delivery
   const isPortfolioOnly = collection.isPortfolioOnly;
+  const clientEmailStatus = userIsPro && <ClientEmailStatus collection={collection} onChange={handleClientEmailChange} />;
   const hasClientLink = !isPortfolioOnly && ['SELECTING', 'DELIVERED', 'DOWNLOADED'].includes(collection.status);
   const canAddFinals = isPortfolioOnly && collection.status !== 'ARCHIVED';
 
@@ -456,10 +461,10 @@ function CollectionDetailsPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
             </svg>
           </div>
-          <div className="flex-1 min-w-0">
-            <span className="text-base font-bold text-white">{collection.name}</span>
+          <div className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
+            <span className="min-w-0 break-words text-base font-bold text-white">{collection.name}</span>
             {(collection.clientName || collection.clientEmail) && (
-              <span className="ml-2 text-sm text-white/50 font-normal">
+              <span className="min-w-0 break-words text-sm text-white/50 font-normal">
                 {[collection.clientName, collection.clientEmail].filter(Boolean).join(' · ')}
               </span>
             )}
@@ -590,6 +595,7 @@ function CollectionDetailsPage() {
                   </svg>
                   {t('collection.copyShareLink')}
                 </Button>
+                {clientEmailStatus}
               </div>
             )}
 
@@ -662,6 +668,7 @@ function CollectionDetailsPage() {
                   </svg>
                   {t('collection.copyDeliveryLink')}
                 </Button>
+                {clientEmailStatus}
               </div>
             )}
 
@@ -680,6 +687,7 @@ function CollectionDetailsPage() {
                   </svg>
                   {t('collection.copyDeliveryLink')}
                 </Button>
+                {clientEmailStatus}
               </div>
             )}
 

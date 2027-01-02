@@ -48,17 +48,12 @@ it('tells when the collection cannot be loaded', async () => {
   expect(result.current.collection).toBeNull();
 });
 
-it('starts the selection, and mentions the email only when one was sent', async () => {
+it('starts the selection', async () => {
   const result = await open();
-  api.patch.mockResolvedValueOnce(ok({ collection: { status: 'SELECTING', emailNotifications: 1, clientEmail: null } }));
+  api.patch.mockResolvedValueOnce(ok({ collection: { status: 'SELECTING' } }));
   await act(() => result.current.handleStartSelecting());
   expect(api.patch).toHaveBeenCalledWith('/collections/c', { status: 'SELECTING' });
   expect(result.current.collection.status).toBe('SELECTING');
-  expect(toast.info).not.toHaveBeenCalled();
-
-  api.patch.mockResolvedValueOnce(ok({ collection: { status: 'SELECTING', emailNotifications: 1, clientEmail: 'a@example.test' } }));
-  await act(() => result.current.handleStartSelecting());
-  expect(toast.info).toHaveBeenCalledWith(i18n.t('collection.shareLinkSentByEmail'));
 });
 
 it.each([

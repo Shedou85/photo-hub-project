@@ -602,7 +602,6 @@
     "emailNotificationsSaveError": "Failed to update notification settings",
     "emailNotificationsProOnly": "Email notifications are available with Professional plan",
     "emailNotificationsNoEmail": "Set client email to also notify them when photos are ready",
-    "shareLinkSentByEmail": "Gallery link sent to client's email",
     "analytics": {
       "title": "Collection Analytics",
       "subtitle": "Client engagement insights",
@@ -633,6 +632,19 @@
     "photoDeleteFailed": "The photo could not be deleted.",
     "accountPhotoLimit": "Your account has reached the limit of {{limit}} photos. Delete collections you no longer need.",
     "clientEmailInvalid": "Enter a valid client email address."
+  },
+  "clientEmail": {
+    "SENDING": "Sending the email…",
+    "SENT": "Email sent to {{email}}, {{time}}",
+    "FAILED": "The email to {{email}} could not be sent. Try again, or send the link yourself.",
+    "LIMIT": "Not sent to {{email}}: the daily email limit is reached. Try again tomorrow, or send the link yourself.",
+    "send": "Email the link to the client",
+    "sendAgain": "Send again",
+    "sendError": "Could not send the email. Please try again.",
+    "alreadySending": "The email is already being sent.",
+    "linkExpired": "The link no longer works. Change its last day first.",
+    "notYours": "This collection is not in your account, so you cannot send its email.",
+    "noAddress": "There is no client email, so send the link yourself."
   },
   "linkExpiry": {
     "title": "Link expiry",

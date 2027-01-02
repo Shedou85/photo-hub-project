@@ -167,10 +167,10 @@ try {
             exit;
         }
 
-        // A new stage has a new link, so the old date and its reminders no longer apply
+        // A new stage has a new link, so the old date, its reminders and the sent email no longer apply
         // (same as in collections/id.php)
         $startsNewLink = $data['status'] !== $before['status'] && in_array($data['status'], ['SELECTING', 'DELIVERED'], true);
-        $resetExpiry = $startsNewLink ? ', expiresAt = NULL, expiryReminderSentAt = NULL, photographerReminderSentAt = NULL' : '';
+        $resetExpiry = $startsNewLink ? ', expiresAt = NULL, expiryReminderSentAt = NULL, photographerReminderSentAt = NULL, clientEmailStatus = NULL, clientEmailAt = NULL, clientEmailTo = NULL' : '';
 
         $pdo->prepare("UPDATE `Collection` SET status = ?, updatedAt = ?{$resetExpiry} WHERE id = ?")
             ->execute([$data['status'], date('Y-m-d H:i:s.v'), $targetCollectionId]);

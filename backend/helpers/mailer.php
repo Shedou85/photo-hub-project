@@ -27,6 +27,7 @@ function createMailer(): PHPMailer {
     $mail->Password   = $smtp['password'];
     $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
     $mail->Port       = $smtp['port'];
+    $mail->Timeout    = 30; // seconds; the photographer waits for some emails
     $mail->CharSet    = 'UTF-8';
     $mail->Encoding   = 'base64';
     $mail->XMailer    = 'PixelForge Mailer';

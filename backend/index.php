@@ -485,6 +485,9 @@ switch ($requestUri) {
                 case 'edited':
                     require_once __DIR__ . '/collections/edited.php';
                     break;
+                case 'client-email':
+                    require_once __DIR__ . '/collections/client-email.php';
+                    break;
                 case 'delivery':
                     require_once __DIR__ . '/collections/delivery.php';
                     break;

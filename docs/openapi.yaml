@@ -547,6 +547,8 @@ paths:
         Moving to `SELECTING` or `DELIVERED` **emails the client** when `emailNotifications` is on and there is a
         client email, and clears `expiresOn`. This also happens when an archived collection is restored to
         `DELIVERED`. Use `DOWNLOADED` to restore without an email.
+
+        The email leaves after the answer, so `lastClientEmail` is `SENDING` here. Read the collection again for the result.
       security: [{ session: [], csrf: [] }]
       requestBody:
         required: true
@@ -832,6 +834,32 @@ paths:
         "401": { $ref: '#/components/responses/NotAuthenticated' }
         "403": { $ref: '#/components/responses/Forbidden' }
         "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/client-email:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    post:
+      tags: [Collections]
+      summary: Email the client the link of the current stage, again or for the first time
+      description: |
+        For `SELECTING`, `DELIVERED` and `DOWNLOADED`. Works also when `emailNotifications` is off. The answer comes
+        when the result is known, and it is 200 also when the email was not sent: see `lastClientEmail.status`.
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200":
+          description: What became of the email
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, lastClientEmail]
+                properties:
+                  status: { const: OK }
+                  lastClientEmail: { $ref: '#/components/schemas/LastClientEmail' }
+        "400": { description: '`CLIENT_EMAIL_NOT_POSSIBLE` (no client email or another stage) or `LINK_EXPIRED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: 'The CSRF token is wrong. Paid mode: `EMAIL_NOTIFICATIONS_PRO_ONLY`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "409": { description: '`CLIENT_EMAIL_SENDING`: it is being sent right now', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /collections/{id}/delivery:
     parameters: [{ $ref: '#/components/parameters/CollectionId' }]
@@ -2153,7 +2181,7 @@ components:
         updatedAt: { $ref: '#/components/schemas/DbTime' }
     Collection:
       type: object
-      required: [id, name, status, shareId, deliveryToken, hasPassword, expiresOn, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt]
+      required: [id, name, status, shareId, deliveryToken, hasPassword, expiresOn, selectionLimit, emailNotifications, isPortfolioOnly, lastClientEmail, createdAt, updatedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -2171,6 +2199,7 @@ components:
         selectionLimit: { type: [integer, 'null'] }
         emailNotifications: { type: boolean }
         isPortfolioOnly: { type: boolean }
+        lastClientEmail: { $ref: '#/components/schemas/LastClientEmail' }
         expiresOn: { type: [string, 'null'], format: date, description: 'Last day of the client link, in Lithuanian time' }
         expiresAt: { $ref: '#/components/schemas/DbTimeOrNull' }
         originalsCleanupAt: { $ref: '#/components/schemas/DbTimeOrNull' }
@@ -2179,6 +2208,16 @@ components:
         deleteAt: { $ref: '#/components/schemas/DbTimeOrNull' }
         createdAt: { $ref: '#/components/schemas/DbTime' }
         updatedAt: { $ref: '#/components/schemas/DbTime' }
+    LastClientEmail:
+      type: [object, 'null']
+      description: |
+        The last email with the link of the current stage. Null when none was sent, or when it was sent before
+        this field existed. `SENT` means that the mail server took it, not that it has arrived.
+      required: [status, at, to]
+      properties:
+        status: { enum: [SENDING, SENT, FAILED, LIMIT], description: '`LIMIT`: 10 emails to one client or 100 from one account in a day' }
+        at: { type: string, format: date-time }
+        to: { type: string }
     SharedCollection:
       type: object
       required: [id, name, status, clientName, shareId, coverPhotoId, deliveryToken, expiresOn, createdAt, selectionLimit, proFeatures, watermarked, branding, photos, selections]

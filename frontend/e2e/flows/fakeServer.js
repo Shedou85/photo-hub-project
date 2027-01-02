@@ -87,6 +87,10 @@ class FakeServer {
       Object.assign(this.collection, body, body.status === 'DELIVERED' && { deliveryToken: 'delivery1' });
       return found({ collection: this.collection });
     }
+    if (request === 'POST /collections/c1/client-email') {
+      this.collection.lastClientEmail = { status: 'SENT', at: '2027-01-02T10:00:00Z', to: this.collection.clientEmail };
+      return found({ lastClientEmail: this.collection.lastClientEmail });
+    }
     if (request === 'GET /collections/c1/photos') return found({ photos: this.photos });
     if (request === 'POST /collections/c1/photos' && this.failingUploads > 0) {
       this.failingUploads--;
