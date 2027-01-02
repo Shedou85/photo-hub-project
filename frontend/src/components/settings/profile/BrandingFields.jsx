@@ -74,9 +74,9 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
           <div className="space-y-6">
             {/* Logo Section */}
             <div>
-              <label className="block mb-2 text-sm font-semibold text-white/60">
+              <p className="m-0 mb-2 text-sm font-semibold text-white/60">
                 {t('profile.branding.logo')}
-              </label>
+              </p>
               
               {user.brandingLogoUrl ? (
                 <div className="space-y-4">
@@ -100,10 +100,11 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
                   {/* Logo Customization Controls */}
                   <div className="grid grid-cols-2 gap-4 bg-white/[0.03] p-4 rounded-xl border border-white/[0.06]">
                     <div>
-                      <label className="block text-[11px] uppercase tracking-wider font-bold text-white/60 mb-2">
+                      <label htmlFor="branding-logo-height" className="block text-[11px] uppercase tracking-wider font-bold text-white/60 mb-2">
                         {t('profile.branding.logoHeight', { height: logoHeight })}
                       </label>
                       <input
+                        id="branding-logo-height"
                         type="range"
                         min="24"
                         max="120"
@@ -113,10 +114,10 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] uppercase tracking-wider font-bold text-white/60 mb-2">
+                      <p id="branding-logo-position" className="m-0 text-[11px] uppercase tracking-wider font-bold text-white/60 mb-2">
                         {t('profile.branding.logoPosition')}
-                      </label>
-                      <div className="flex bg-white/10 p-1 rounded-lg">
+                      </p>
+                      <div role="group" aria-labelledby="branding-logo-position" className="flex bg-white/10 p-1 rounded-lg">
                         {[
                           { id: 'left', label: t('profile.branding.logoPositionLeft') },
                           { id: 'center', label: t('profile.branding.logoPositionCenter') },
@@ -125,6 +126,7 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
                           <button
                             key={id}
                             type="button"
+                            aria-pressed={logoPosition === id}
                             onClick={() => set('logoPosition')(id)}
                             className={`flex-1 py-1 text-[10px] font-bold rounded transition-all ${
                               logoPosition === id
@@ -143,6 +145,10 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
                 <>
                   <p className="text-[13px] text-white/60 mb-3">{t('profile.branding.logoDesc')}</p>
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={t('profile.branding.uploadLogo')}
+                    onKeyDown={(e) => e.key === 'Enter' && logoInputRef.current?.click()}
                     onDragOver={(e) => { e.preventDefault(); setLogoDragOver(true); }}
                     onDragLeave={() => setLogoDragOver(false)}
                     onDrop={handleLogoDrop}
@@ -177,10 +183,10 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
 
             {/* Typography Section */}
             <div>
-              <label className="block mb-2 text-sm font-semibold text-white/60">
+              <p id="branding-typography" className="m-0 mb-2 text-sm font-semibold text-white/60">
                 {t('profile.branding.typography')}
-              </label>
-              <div className="grid sm:grid-cols-3 gap-2">
+              </p>
+              <div role="group" aria-labelledby="branding-typography" className="grid sm:grid-cols-3 gap-2">
                 {fontOptions.map((font) => (
                   <button
                     key={font.id}
@@ -202,9 +208,9 @@ function BrandingFields({ user, isPro, sampleText, value, onChange, onUserChange
 
             {/* Accent color picker */}
             <div>
-              <label className="block mb-2 text-sm font-semibold text-white/60">
+              <p className="m-0 mb-2 text-sm font-semibold text-white/60">
                 {t('profile.branding.accentColor')}
-              </label>
+              </p>
               <div className="flex items-center gap-3 mb-4">
                 <input
                   type="color"

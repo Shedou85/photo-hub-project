@@ -55,16 +55,21 @@ const FeedbackModal = ({ onClose }) => {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
-      <div className="bg-surface-dark border border-white/10 rounded-[10px] shadow-xl w-full max-w-md">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="feedback-title"
+        className="bg-surface-dark border border-white/10 rounded-[10px] shadow-xl w-full max-w-md"
+      >
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-white/[0.08]">
-          <h2 className="text-white font-semibold text-base m-0">{t('feedback.modalTitle')}</h2>
+          <h2 id="feedback-title" className="text-white font-semibold text-base m-0">{t('feedback.modalTitle')}</h2>
           <button
             onClick={handleClose}
             disabled={loading}
             className="text-white/40 hover:text-white/70 transition-colors disabled:opacity-40"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -91,6 +96,7 @@ const FeedbackModal = ({ onClose }) => {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    aria-pressed={type === 'BUG'}
                     onClick={() => { setType('BUG'); setErrors((e) => ({ ...e, type: undefined })); }}
                     className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
                       type === 'BUG'
@@ -104,6 +110,7 @@ const FeedbackModal = ({ onClose }) => {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={type === 'FEATURE'}
                     onClick={() => { setType('FEATURE'); setErrors((e) => ({ ...e, type: undefined })); }}
                     className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-sm font-medium transition-all ${
                       type === 'FEATURE'
@@ -123,8 +130,9 @@ const FeedbackModal = ({ onClose }) => {
 
               {/* Subject */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-white/50 uppercase tracking-wider">{t('feedback.subjectLabel')}</label>
+                <label htmlFor="feedback-subject" className="text-xs font-medium text-white/50 uppercase tracking-wider">{t('feedback.subjectLabel')}</label>
                 <input
+                  id="feedback-subject"
                   type="text"
                   value={subject}
                   onChange={(e) => { setSubject(e.target.value); setErrors((err) => ({ ...err, subject: undefined })); }}
@@ -137,8 +145,9 @@ const FeedbackModal = ({ onClose }) => {
 
               {/* Description */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-white/50 uppercase tracking-wider">{t('feedback.descriptionLabel')}</label>
+                <label htmlFor="feedback-description" className="text-xs font-medium text-white/50 uppercase tracking-wider">{t('feedback.descriptionLabel')}</label>
                 <textarea
+                  id="feedback-description"
                   value={description}
                   onChange={(e) => { setDescription(e.target.value); setErrors((err) => ({ ...err, description: undefined })); }}
                   placeholder={t('feedback.descriptionPlaceholder')}
