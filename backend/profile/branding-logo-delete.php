@@ -39,7 +39,7 @@ try {
     // Return updated user
     $stmt = $pdo->prepare("
         SELECT id, name, email, bio, createdAt, plan, role, subscriptionStatus,
-               trialEndsAt, collectionsCreatedCount, emailVerified,
+               trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified,
                brandingLogoUrl, brandingColor, brandingSettings,
                (password IS NOT NULL) AS hasPassword
         FROM `User`
