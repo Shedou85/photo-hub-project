@@ -47,15 +47,16 @@
   Header set Access-Control-Allow-Methods "GET, POST, OPTIONS"
 </IfModule>
 
-# Security headers. The policy limits framing, plugins and <base>; scripts are not restricted,
-# because Google sign-in, analytics and Cloudflare add their own.
+# Security headers. Scripts run only from this site, Google sign-in and Google Analytics, never inline.
+# A new outside service, or a Cloudflare feature that adds a script, must be added to the policy first.
+# Inline styles are allowed, because the toasts and Google sign-in add their own.
 <IfModule mod_headers.c>
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
-  Header always set Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://*.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.pixelforge.pro https://accounts.google.com/gsi/ https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://accounts.google.com/gsi/; form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 </IfModule>
 
 # Caching: index.html is always revalidated, so a new release shows at once.
