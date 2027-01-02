@@ -157,7 +157,7 @@ try {
             exit;
         }
 
-        $beforeStmt = $pdo->prepare("SELECT id, status, name FROM `Collection` WHERE id = ? LIMIT 1");
+        $beforeStmt = $pdo->prepare("SELECT id, status, name, deliveryToken FROM `Collection` WHERE id = ? LIMIT 1");
         $beforeStmt->execute([$targetCollectionId]);
         $before = $beforeStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -167,8 +167,19 @@ try {
             exit;
         }
 
-        $pdo->prepare("UPDATE `Collection` SET status = ?, updatedAt = ? WHERE id = ?")
+        // A new stage has a new link, so the old date and its reminders no longer apply
+        // (same as in collections/id.php)
+        $startsNewLink = $data['status'] !== $before['status'] && in_array($data['status'], ['SELECTING', 'DELIVERED'], true);
+        $resetExpiry = $startsNewLink ? ', expiresAt = NULL, expiryReminderSentAt = NULL, photographerReminderSentAt = NULL' : '';
+
+        $pdo->prepare("UPDATE `Collection` SET status = ?, updatedAt = ?{$resetExpiry} WHERE id = ?")
             ->execute([$data['status'], date('Y-m-d H:i:s.v'), $targetCollectionId]);
+
+        // Without a token the client has no link to the finished photos
+        if ($data['status'] === 'DELIVERED' && empty($before['deliveryToken'])) {
+            $pdo->prepare("UPDATE `Collection` SET deliveryToken = ? WHERE id = ?")
+                ->execute([bin2hex(random_bytes(32)), $targetCollectionId]);
+        }
 
         logAuditAction(
             $pdo,

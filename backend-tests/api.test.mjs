@@ -521,3 +521,39 @@ test('an admin sees what the client chose before deleting photos, others do not'
   assert.equal((await (await signIn('pickstranger'))('GET', url)).status, 404);
   assert.equal((await (await signIn('pickadmin'))('DELETE', `${url}/pick1`)).status, 404);
 });
+
+test('a stage changed by an admin starts without the link date of the previous stage', async () => {
+  await addUser('stageowner');
+  await addUser('stageadmin', { role: 'ADMIN' });
+  const old = { expiresAt: '2099-01-01 21:59:59', expiryReminderSentAt: '2026-01-01', photographerReminderSentAt: '2026-01-01' };
+  await addCollection('stagec', 'stageowner', 'SELECTING', old);
+  const call = await signIn('stageadmin');
+  const change = async (status) => {
+    assert.equal((await call('PATCH', '/admin/collections/stagec/status', { status })).status, 200);
+    const [row] = await app.sql("SELECT status, expiresAt, expiryReminderSentAt, photographerReminderSentAt FROM Collection WHERE id = 'stagec'");
+    return row;
+  };
+
+  // Nothing changes when the same stage is chosen again, or for a stage without a client link
+  assert.deepEqual(await change('SELECTING'), { status: 'SELECTING', ...old });
+  assert.deepEqual(await change('REVIEWING'), { status: 'REVIEWING', ...old });
+  assert.deepEqual(await change('DELIVERED'), {
+    status: 'DELIVERED', expiresAt: null, expiryReminderSentAt: null, photographerReminderSentAt: null,
+  });
+});
+
+test('a collection delivered by an admin has a working client link', async () => {
+  await addUser('tokenowner');
+  await addUser('tokenadmin', { role: 'ADMIN' });
+  await addCollection('tokennew', 'tokenowner', 'REVIEWING');
+  await addCollection('tokenold', 'tokenowner', 'REVIEWING', { deliveryToken: 'keepthistoken' });
+  const call = await signIn('tokenadmin');
+  for (const id of ['tokennew', 'tokenold']) {
+    await addPhoto('EditedPhoto', `${id}p`, id);
+    assert.equal((await call('PATCH', `/admin/collections/${id}/status`, { status: 'DELIVERED' })).status, 200);
+  }
+  const rows = await app.sql("SELECT deliveryToken FROM Collection WHERE id IN ('tokennew', 'tokenold') ORDER BY id");
+  assert.match(rows[0].deliveryToken ?? '', /^[0-9a-f]{64}$/);
+  assert.equal(rows[1].deliveryToken, 'keepthistoken');
+  assert.equal((await app.browser()('GET', `/deliver/${rows[0].deliveryToken}`)).status, 200);
+});
