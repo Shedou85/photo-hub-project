@@ -165,7 +165,7 @@ cd backend && composer install
 
 ## API Routes (backend/index.php)
 
-34+ routes organized by feature group. Full list in `backend/index.php` switch statement.
+Every route with its parameters, answers, error codes and who may call it is in `docs/openapi.yaml`. Change it together with the code: the backend tests fail when a route, method, status or field is missing there. Short overview:
 
 | Group | Routes | Handler dir |
 |-------|--------|-------------|
@@ -219,7 +219,7 @@ cd backend && composer install
 
 ## Key Patterns
 
-- **Adding a new API endpoint**: Add a `case` to the switch in `backend/index.php`, create a handler file in the appropriate subdirectory
+- **Adding a new API endpoint**: Add a `case` to the switch in `backend/index.php`, create a handler file in the appropriate subdirectory, describe it in `docs/openapi.yaml`
 - **Adding a new page**: Create component in `frontend/src/pages/`, add route in `App.jsx`, wrap with `ProtectedRoute` if auth required. Add i18n keys to all 3 locale files.
 - **Auth check in PHP**: Start session, verify `$_SESSION['user_id']` exists, return 401 if not
 - **Auth check in React**: Use `const { isAuthenticated, user, loading } = useAuth()` — `isAuthenticated` is a boolean, `loading` is true until session check completes. Pages inside `<ProtectedRoute>` do NOT need their own auth check.

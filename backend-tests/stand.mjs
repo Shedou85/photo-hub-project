@@ -8,9 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PHP } from '@php-wasm/universal';
 import { loadNodeRuntime } from '@php-wasm/node';
+import { checkAnswer } from './openapi.mjs';
 
 const BACKEND = path.join(import.meta.dirname, '../backend');
-const TABLES = ['User', 'Account', 'Collection', 'Photo', 'EditedPhoto', 'Selection', 'Download', 'AuditLog'];
+const TABLES = ['User', 'Account', 'Collection', 'Photo', 'EditedPhoto', 'Selection', 'Download', 'AuditLog', 'PromotionalPhoto', 'Payment', 'FeedbackReport'];
 
 const DB_STUB = `<?php
 // The one MySQL-only statement the tests need, in the words of SQLite
@@ -25,6 +26,7 @@ function getDbConnection() {
         $pdo = new TestPdo('sqlite:/test.db');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $pdo->sqliteCreateFunction('RAND', fn() => mt_rand());
         $pdo->sqliteCreateFunction('NOW', fn($precision = 0) => date('Y-m-d H:i:s'));
     }
     return $pdo;
@@ -78,7 +80,16 @@ if (!class_exists('Google_Client')) { class Google_Client {
         return ['sub' => $id, 'email' => $email, 'email_verified' => true];
     }
 } }
+$_ENV += ['STRIPE_PRICE_PROFESSIONAL' => 'price_standard', 'STRIPE_PRICE_BUSINESS' => 'price_pro', 'STRIPE_WEBHOOK_SECRET' => 'x'];
+require_once __DIR__ . '/vendor/stripe.php';
 return ['google_client_id' => 'test', 'smtp' => array_fill_keys(['host', 'username', 'password', 'port', 'from', 'fromName'], 'x')];`;
+
+// No event is genuine in the tests
+const STRIPE_STUB = `<?php
+namespace Stripe;
+class Webhook {
+    static function constructEvent($payload, $signature, $secret) { throw new \\UnexpectedValueException('Not an event'); }
+}`;
 
 // Writes the emails to a file instead of sending them
 const MAILER_STUB = `<?php
@@ -111,7 +122,7 @@ foreach (explode(',', '${TABLES.join(',')}') as $table) {
             elseif (str_starts_with($line, 'PRIMARY')) $columns[] = $line;
             continue;
         }
-        preg_match('/^(.\\w+.) (\\w+)/', $line, $name);
+        preg_match('/^(.\\w+.) +(\\w+)/', $line, $name);
         $default = preg_match("/DEFAULT (false|true|\\d+|'[^']*')/", $line, $value)
             ? ' DEFAULT ' . str_replace(['false', 'true'], ['0', '1'], $value[1]) : '';
         $columns[] = $name[1] . ' ' . (in_array($name[2], ['INT', 'BOOLEAN']) ? 'INT' : 'TEXT') . $default;
@@ -147,6 +158,7 @@ export async function startBackend() {
     + '\nfunction fakeTextBox(...$args) { return [0, 0, 100, 0, 100, -20, 0, -20]; }\n');
   php.writeFile('/app/helpers/csrf.php', "<?php function requireCsrfToken() {} function generateCsrfToken() { return 'x'; }");
   php.writeFile('/app/vendor/mailer.php', MAILER_STUB);
+  php.writeFile('/app/vendor/stripe.php', STRIPE_STUB);
   php.writeFile('/app/vendor/autoload.php', `${VENDOR_STUB}\nrequire_once __DIR__ . '/mailer.php';`);
   php.writeFile('/app/config.php', CONFIG_STUB);
   php.writeFile('/app/db.php', DB_STUB);
@@ -171,7 +183,7 @@ export async function startBackend() {
     ));
   };
 
-  /** A browser with its own cookies. */
+  /** A browser with its own cookies. Every answer has to match docs/openapi.yaml. */
   const browser = () => {
     let cookie = '';
     return async (method, url, body, headers = {}) => {
@@ -186,7 +198,9 @@ export async function startBackend() {
       const text = Buffer.from(response.bytes).toString();
       let json = null;
       try { json = JSON.parse(text); } catch { /* not every answer is JSON */ }
-      return { status: response.httpStatusCode, headers: response.headers, text, json };
+      const answer = { status: response.httpStatusCode, headers: response.headers, text, json };
+      checkAnswer(method, url, answer);
+      return answer;
     };
   };
 

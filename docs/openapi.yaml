@@ -1,0 +1,2209 @@
+openapi: 3.1.0
+info:
+  title: PixelForge API
+  version: "1.0"
+  description: |
+    The API that the pixelforge.pro website uses. The router is `backend/index.php`.
+    The backend tests check this file: every route has to be here, and every answer
+    in the tests has to match it. Change it together with the code.
+
+    ## Who may call what
+
+    | Access | How | Routes |
+    |---|---|---|
+    | Anyone | nothing | sign-in, registration, `/u/…`, `/promotional` |
+    | Client | the secret in the link, and the password if the gallery has one | `/share/…`, `/deliver/…` |
+    | Photographer | session cookie, and the CSRF token for changes | `/profile/…`, `/collections/…`, `/payments/…`, `/feedback` |
+    | Administrator | the same, with the role `ADMIN` | `/admin/…` |
+
+    **Session.** `POST /login` and `POST /auth/google` set the cookie `PHPSESSID`. It ends after
+    30 minutes without a request, and when the browser, the password or the account status changes.
+    Send requests with `credentials: 'include'`.
+
+    **CSRF.** Every POST, PATCH and DELETE that is marked with `csrf` needs the header `X-CSRF-Token`
+    with the value from `GET /csrf-token`. Signing in replaces the token. Without it the answer is
+    403 `Invalid or missing CSRF token`.
+
+    **Gallery passwords.** Send the password once, URL-encoded, in `X-Collection-Password`. The answer
+    holds a token for the next two hours. It is tied to the session cookie.
+
+    ## Answers
+
+    Errors are `{"error": "..."}`. Codes in capitals, such as `USERNAME_TAKEN`, are stable and may be
+    shown in the user's language. Other texts are for developers. `/register` is the exception and uses `message`.
+
+    Any route may also answer 405 (method not supported) and 500 (server error, details only in the log).
+
+    Times from the database look like `2027-01-02 15:04:05.123` and are in UTC. Fields documented as
+    `IsoTime` have a time zone.
+
+    ## Free mode
+
+    While `UNLIMITED_ACCESS` in `backend/helpers/access-mode.php` is `true`, everyone has the PRO features
+    and nothing is archived or deleted automatically. Errors marked "paid mode" cannot happen then.
+servers:
+  - url: https://api.pixelforge.pro/backend
+tags:
+  - name: Account access
+  - name: Profile
+  - name: Collections
+  - name: Photos
+  - name: Client gallery
+    description: The client chooses photos.
+  - name: Delivery
+    description: The client downloads the finished photos.
+  - name: Public
+  - name: Payments
+    description: Switched off on the website while PixelForge is free.
+  - name: Administration
+  - name: Service
+
+paths:
+  /:
+    get:
+      tags: [Service]
+      summary: Greeting
+      security: []
+      responses:
+        "200":
+          description: The API is up
+          content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string } } } } }
+
+  /csrf-token:
+    get:
+      tags: [Account access]
+      summary: Token for requests that change something
+      security: []
+      responses:
+        "200":
+          description: The token of this session
+          content: { application/json: { schema: { type: object, required: [csrfToken], properties: { csrfToken: { type: string } } } } }
+
+  /register:
+    post:
+      tags: [Account access]
+      summary: Create an account
+      description: Sends an email with a link that works for 24 hours. At most 5 attempts an hour from one address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { $ref: '#/components/schemas/NewPassword' }
+                locale: { $ref: '#/components/schemas/Locale' }
+      responses:
+        "200":
+          description: The account is created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, message, requiresVerification, emailSent]
+                properties:
+                  status: { const: success }
+                  message: { type: string }
+                  requiresVerification: { type: boolean }
+                  emailSent: { type: boolean, description: false when the email could not be sent }
+        "400": { $ref: '#/components/responses/RegistrationError' }
+        "409": { $ref: '#/components/responses/RegistrationError' }
+        "429": { $ref: '#/components/responses/RegistrationError' }
+        "500": { $ref: '#/components/responses/RegistrationError' }
+
+  /login:
+    post:
+      tags: [Account access]
+      summary: Sign in with a password
+      description: At most 5 attempts in 15 minutes from one address, and 50 wrong passwords in 30 minutes for one email.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Signed in, the session cookie is set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, user]
+                properties:
+                  status: { const: OK }
+                  user: { $ref: '#/components/schemas/User' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { description: Wrong email or password, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "403": { description: '`email_not_verified`, or the account is suspended', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/google:
+    post:
+      tags: [Account access]
+      summary: Sign in or register with Google
+      description: >
+        Links the Google account to an existing account with the same email. If that email was never
+        confirmed, its password is removed, because somebody else may have set it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties: { credential: { type: string, description: ID token from Google } }
+      responses:
+        "200":
+          description: Signed in, the session cookie is set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, isNewUser, user]
+                properties:
+                  status: { const: OK }
+                  isNewUser: { type: boolean }
+                  user: { $ref: '#/components/schemas/User' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { description: Google does not confirm the token or the email, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "403": { description: The account is suspended, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /auth/me:
+    get:
+      tags: [Account access]
+      summary: The signed-in user
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/User' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+
+  /logout:
+    post:
+      tags: [Account access]
+      summary: Sign out
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /verify-email:
+    get:
+      tags: [Account access]
+      summary: Confirm an email address
+      security: []
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string }, description: From the link in the email. Works once. }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { description: '`invalid_token`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /resend-verification:
+    post:
+      tags: [Account access]
+      summary: Send the confirmation email again
+      description: The answer is the same when there is no such account. At most 3 requests an hour from one address.
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/Email' }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { description: '`valid_email_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /forgot-password:
+    post:
+      tags: [Account access]
+      summary: Send a link for a new password
+      description: The link works for one hour. The answer is the same when there is no such account. At most 3 requests an hour from one address.
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/Email' }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { description: '`valid_email_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /reset-password:
+    post:
+      tags: [Account access]
+      summary: Set a new password with the link from the email
+      description: Signs out all devices.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { description: '`invalid_or_expired_token`, or `password_too_short` for any wrong length', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /profile/me:
+    patch:
+      tags: [Profile]
+      summary: Change the account
+      description: Only the fields that are sent change. A new password signs out the other devices.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: [string, 'null'], maxLength: 100 }
+                bio: { type: [string, 'null'], maxLength: 1000 }
+                brandingColor: { type: [string, 'null'], pattern: '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$' }
+                brandingSettings: { $ref: '#/components/schemas/BrandingSettings' }
+                locale: { $ref: '#/components/schemas/Locale' }
+                newPassword: { $ref: '#/components/schemas/NewPassword' }
+                currentPassword: { type: string, description: Needed with newPassword when the account has a password }
+      responses:
+        "200": { $ref: '#/components/responses/User' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Profile]
+      summary: Delete the account with all collections and files
+      description: Cannot be undone. At most 5 attempts in 15 minutes.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, description: For accounts with a password }
+                email: { type: string, description: "The account's own email, for accounts without a password" }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { description: '`PASSWORD_INCORRECT`, `EMAIL_MISMATCH` or `ADMIN_ACCOUNT`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "409": { description: '`ACTIVE_SUBSCRIPTION`: cancel it first', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "429": { description: '`TOO_MANY_ATTEMPTS`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /profile/stats:
+    get:
+      tags: [Profile]
+      summary: Numbers of collections and photos
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The numbers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalCollections, activeCollections, archivedCollections, totalPhotos]
+                properties:
+                  totalCollections: { type: integer }
+                  activeCollections: { type: integer }
+                  archivedCollections: { type: integer }
+                  totalPhotos: { type: integer, description: Without the finished photos }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+
+  /profile/public:
+    get:
+      tags: [Profile]
+      summary: Settings of the public profile
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/PublicProfileSettings' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+    patch:
+      tags: [Profile]
+      summary: Save the public profile
+      description: >
+        `username` and `isProfilePublic` are always saved, and a missing one counts as empty or `false`.
+        The other fields change only when they are sent.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isProfilePublic: { type: boolean }
+                username: { type: string, pattern: '^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,48}[a-z0-9]$', description: Needed for a public profile }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                bio: { type: string, maxLength: 1000 }
+                profileTagline: { type: string, maxLength: 160 }
+                location: { type: string, maxLength: 120 }
+                websiteUrl: { type: string, maxLength: 191 }
+                instagramUrl: { type: string, maxLength: 191, description: A link or a user name }
+                facebookUrl: { type: string, maxLength: 191, description: A link or a page name }
+                contactEmail: { type: string, maxLength: 191 }
+                contactPhone: { type: string, maxLength: 30 }
+                inquiriesEnabled: { type: boolean }
+                languages: { type: array, items: { $ref: '#/components/schemas/SpokenLanguage' } }
+                sessionTypes: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/SessionType' } }
+                coverPhotoId: { type: string, description: A finished photo of this user. Replaces an uploaded cover. }
+                coverUpload: { const: false, description: Removes the uploaded cover }
+                coverFocus: { $ref: '#/components/schemas/Focus' }
+      responses:
+        "200": { $ref: '#/components/responses/PublicProfileSettings' }
+        "400":
+          description: >
+            `USERNAME_REQUIRED`, `USERNAME_INVALID`, `NAME_REQUIRED`, `FIELD_TOO_LONG`, `SESSION_TITLE_REQUIRED`,
+            `TOO_MANY_SESSIONS`, `WEBSITE_INVALID`, `INSTAGRAM_INVALID`, `FACEBOOK_INVALID`, `EMAIL_INVALID`,
+            `PHONE_INVALID` or `COVER_INVALID`
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "409": { description: '`USERNAME_TAKEN`, also for reserved names', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /profile/cover:
+    post:
+      tags: [Profile]
+      summary: Upload the cover of the public profile
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [cover], properties: { cover: { type: string, contentMediaType: image/*, description: 'JPEG, PNG or WEBP, up to 20 MB' } } }
+      responses:
+        "200":
+          description: The new cover
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, cover]
+                properties:
+                  status: { const: OK }
+                  cover: { $ref: '#/components/schemas/CoverSettings' }
+        "400": { description: '`COVER_FILE_INVALID`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /profile/portrait:
+    post:
+      tags: [Profile]
+      summary: Upload the portrait
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [portrait], properties: { portrait: { type: string, contentMediaType: image/*, description: 'JPEG, PNG or WEBP, up to 10 MB' } } }
+      responses:
+        "200": { $ref: '#/components/responses/Portrait' }
+        "400": { description: '`PORTRAIT_INVALID`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Profile]
+      summary: Remove the portrait
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Portrait' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /profile/branding/logo:
+    post:
+      tags: [Profile]
+      summary: Upload the logo
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [logo], properties: { logo: { type: string, contentMediaType: image/*, description: 'JPEG, PNG or WEBP, up to 5 MB. Made at most 400 pixels wide.' } } }
+      responses:
+        "200": { $ref: '#/components/responses/User' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: 'The CSRF token is wrong. Paid mode: `PRO plan required`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      tags: [Profile]
+      summary: Remove the logo
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/User' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections:
+    get:
+      tags: [Collections]
+      summary: The photographer's collections, page by page
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/CollectionStatus' } }
+        - { name: archived, in: query, schema: { enum: ['0', '1'] }, description: '`1` archived only, `0` all others' }
+        - { name: search, in: query, schema: { type: string, maxLength: 100 }, description: In the collection and client names }
+        - { name: sort, in: query, schema: { enum: [createdAt_desc, createdAt_asc, name_asc, name_desc, status_asc], default: createdAt_desc } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collections, pagination]
+                properties:
+                  status: { const: OK }
+                  collections: { type: array, items: { $ref: '#/components/schemas/CollectionListItem' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+    post:
+      tags: [Collections]
+      summary: Create a collection
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1 }
+                clientName: { type: [string, 'null'] }
+                clientEmail: { type: [string, 'null'], maxLength: 191 }
+                clientLocale: { $ref: '#/components/schemas/LocaleOrNull' }
+                isPortfolioOnly: { type: boolean, description: For the public profile only. Starts as `DELIVERED`. }
+                copySettingsFrom: { type: string, description: Copies the selection limit and the email setting of this collection }
+      responses:
+        "200":
+          description: The new collection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, message, collection]
+                properties:
+                  status: { const: OK }
+                  message: { type: string }
+                  collection:
+                    type: object
+                    required: [id, name, shareId, status, createdAt, updatedAt]
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      shareId: { type: string }
+                      status: { $ref: '#/components/schemas/CollectionStatus' }
+                      createdAt: { $ref: '#/components/schemas/DbTime' }
+                      updatedAt: { $ref: '#/components/schemas/DbTime' }
+        "400": { description: 'No name, or `CLIENT_EMAIL_INVALID`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: 'The CSRF token is wrong. Paid mode: `COLLECTION_LIMIT_REACHED` with `limit`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { description: The collection to copy from does not exist, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /collections/{id}:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Collections]
+      summary: One collection
+      description: An administrator can read any collection.
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Collection' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Collections]
+      summary: Change a collection or its stage
+      description: |
+        Only the fields that are sent change. Allowed stages:
+
+        | From | To |
+        |---|---|
+        | DRAFT | SELECTING |
+        | SELECTING | DRAFT, REVIEWING |
+        | REVIEWING | SELECTING, DELIVERED |
+        | DELIVERED, DOWNLOADED | ARCHIVED |
+        | ARCHIVED | DOWNLOADED, DELIVERED |
+
+        The client's first download sets `DOWNLOADED`. Restoring to `DOWNLOADED` gives `DELIVERED` if nothing
+        was ever downloaded.
+
+        Moving to `SELECTING` or `DELIVERED` **emails the client** when `emailNotifications` is on and there is a
+        client email, and clears `expiresOn`. This also happens when an archived collection is restored to
+        `DELIVERED`. Use `DOWNLOADED` to restore without an email.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string }
+                clientName: { type: [string, 'null'] }
+                clientEmail: { type: [string, 'null'], maxLength: 191 }
+                clientLocale: { $ref: '#/components/schemas/LocaleOrNull' }
+                allowPromotionalUse: { type: [boolean, integer] }
+                sourceFolder: { type: [string, 'null'] }
+                lightroomPath: { type: [string, 'null'] }
+                status: { $ref: '#/components/schemas/CollectionStatus' }
+                password: { type: [string, 'null'], description: '`null` removes it' }
+                expiresOn: { type: [string, 'null'], format: date, description: 'Last day of the client link, in Lithuanian time. Today or later.' }
+                selectionLimit: { type: [integer, 'null'], minimum: 1 }
+                emailNotifications: { type: boolean }
+      responses:
+        "200": { $ref: '#/components/responses/Collection' }
+        "400": { description: 'A field or stage is not allowed. Codes: `CLIENT_EMAIL_INVALID`, `EXPIRY_DATE_INVALID`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: 'The CSRF token is wrong. Paid mode: `ARCHIVE_LIMIT_REACHED` with `limit`, `UNARCHIVE_FREE_BLOCKED`, `EMAIL_NOTIFICATIONS_PRO_ONLY`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Collections]
+      summary: Delete a collection with all its files
+      description: Cannot be undone.
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/photos:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Photos]
+      summary: The photos and the finished photos
+      description: An administrator can use the photo routes of any collection.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Both lists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, photos, editedPhotos]
+                properties:
+                  status: { const: OK }
+                  photos: { type: array, items: { $ref: '#/components/schemas/OrderedPhoto' } }
+                  editedPhotos: { type: array, items: { $ref: '#/components/schemas/Photo' } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Photos]
+      summary: Upload one photo
+      description: The first photo becomes the cover.
+      security: [{ session: [], csrf: [] }]
+      requestBody: { $ref: '#/components/requestBodies/PhotoFile' }
+      responses:
+        "200":
+          description: The saved photo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, photo]
+                properties:
+                  status: { const: OK }
+                  photo: { $ref: '#/components/schemas/Photo' }
+                  autoSetCover:
+                    type: object
+                    description: Only when the photo became the cover
+                    properties: { photoId: { type: string }, coverPhotoId: { type: string } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: '`ACCOUNT_PHOTO_LIMIT_REACHED` (10,000 photos in all collections) with `limit`, or the CSRF token is wrong. Paid mode: `PHOTO_LIMIT_REACHED`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/photos/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }, { $ref: '#/components/parameters/PhotoId' }]
+    delete:
+      tags: [Photos]
+      summary: Delete one photo
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/photos/delete:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    post:
+      tags: [Photos]
+      summary: Delete several photos
+      description: Photos of other collections in the list are ignored.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [photoIds]
+              properties: { photoIds: { type: array, minItems: 1, maxItems: 500, items: { type: string } } }
+      responses:
+        "200":
+          description: What was deleted, and the cover that is left
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, deletedIds, coverPhotoId]
+                properties:
+                  status: { const: OK }
+                  deletedIds: { type: array, items: { type: string } }
+                  coverPhotoId: { type: [string, 'null'] }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/edited:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Photos]
+      summary: The finished photos
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, editedPhotos]
+                properties:
+                  status: { const: OK }
+                  editedPhotos: { type: array, items: { $ref: '#/components/schemas/Photo' } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Photos]
+      summary: Upload one finished photo
+      security: [{ session: [], csrf: [] }]
+      requestBody: { $ref: '#/components/requestBodies/PhotoFile' }
+      responses:
+        "200":
+          description: The saved photo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, editedPhoto]
+                properties:
+                  status: { const: OK }
+                  editedPhoto: { $ref: '#/components/schemas/Photo' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: '`ACCOUNT_PHOTO_LIMIT_REACHED` with `limit`, or the CSRF token is wrong', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/edited/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }, { $ref: '#/components/parameters/PhotoId' }]
+    delete:
+      tags: [Photos]
+      summary: Delete one finished photo
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/cover:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    patch:
+      tags: [Photos]
+      summary: Choose the cover
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { photoId: { type: [string, 'null'], description: '`null` removes the cover' } } }
+      responses:
+        "200":
+          description: The collection, with fewer fields than in `GET /collections/{id}`
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collection]
+                properties:
+                  status: { const: OK }
+                  collection:
+                    type: object
+                    required: [id, name, status, coverPhotoId]
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      status: { $ref: '#/components/schemas/CollectionStatus' }
+                      clientName: { type: [string, 'null'] }
+                      clientEmail: { type: [string, 'null'] }
+                      shareId: { type: [string, 'null'] }
+                      coverPhotoId: { type: [string, 'null'] }
+                      expiresAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+                      allowPromotionalUse: { $ref: '#/components/schemas/Flag' }
+                      createdAt: { $ref: '#/components/schemas/DbTime' }
+                      updatedAt: { $ref: '#/components/schemas/DbTime' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/reorder:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    patch:
+      tags: [Photos]
+      summary: Save the order of the photos
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [photos]
+              properties:
+                photos:
+                  type: array
+                  minItems: 1
+                  items: { type: object, required: [id, order], properties: { id: { type: string }, order: { type: integer, minimum: 0 } } }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: 'The CSRF token is wrong. Paid mode: `REORDER_PRO_ONLY`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/selections:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Collections]
+      summary: What the client chose
+      description: An administrator can read any collection.
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Selections' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Collections]
+      summary: Choose a photo, or change its label
+      security: [{ session: [], csrf: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Selection' }
+      responses:
+        "200": { $ref: '#/components/responses/Selection' }
+        "400": { description: 'The label is wrong, or `SELECTION_LIMIT_REACHED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: 'The CSRF token is wrong. Paid mode: `LABEL_PRO_ONLY`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/selections/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }, { $ref: '#/components/parameters/PhotoId' }]
+    delete:
+      tags: [Collections]
+      summary: Remove a photo from the selection
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/delivery:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Collections]
+      summary: The client's download link
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The secret part of `https://pixelforge.pro/deliver/{deliveryToken}`
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, delivery]
+                properties:
+                  status: { const: OK }
+                  delivery:
+                    type: object
+                    required: [collectionId, collectionName, collectionStatus, deliveryToken, hasDeliveryToken]
+                    properties:
+                      collectionId: { type: string }
+                      collectionName: { type: string }
+                      collectionStatus: { $ref: '#/components/schemas/CollectionStatus' }
+                      deliveryToken: { type: [string, 'null'] }
+                      hasDeliveryToken: { type: boolean }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/stats:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Collections]
+      summary: Downloads and choices of the client
+      description: An administrator can read any collection.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The numbers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalDownloads, lastDownloadAt, selectedPhotos, labelBreakdown]
+                properties:
+                  totalDownloads: { type: integer }
+                  lastDownloadAt: { $ref: '#/components/schemas/IsoTimeOrNull' }
+                  selectedPhotos: { type: integer, description: With every label }
+                  labelBreakdown:
+                    type: object
+                    required: [selected, favorite, rejected]
+                    properties: { selected: { type: integer }, favorite: { type: integer }, rejected: { type: integer } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { description: The collection belongs to somebody else, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/portfolio:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Collections]
+      summary: Whether the collection is on the public profile
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Portfolio' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Collections]
+      summary: Show the collection on the public profile, or hide it
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isPublic: { type: boolean, default: false }
+                title: { type: string, maxLength: 120, description: Needed for a public collection }
+      responses:
+        "200": { $ref: '#/components/responses/Portfolio' }
+        "400": { description: '`TITLE_TOO_LONG`, `TITLE_REQUIRED` or `NOT_DELIVERED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/promotional:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    get:
+      tags: [Collections]
+      summary: Photos that PixelForge may show on its home page
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, photos]
+                properties:
+                  status: { const: OK }
+                  photos:
+                    type: array
+                    items:
+                      type: object
+                      required: [photoId, order, storagePath, filename, createdAt]
+                      properties:
+                        photoId: { type: string }
+                        order: { type: integer }
+                        storagePath: { type: string }
+                        filename: { type: string }
+                        createdAt: { $ref: '#/components/schemas/DbTime' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Collections]
+      summary: Add a finished photo, at most 5
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [photoId], properties: { photoId: { type: string }, order: { type: integer, default: 0 } } }
+      responses:
+        "200":
+          description: Added
+          content: { application/json: { schema: { type: object, required: [status, photoId], properties: { status: { const: OK }, photoId: { type: string } } } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "409": { description: The photo is already in the list, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    patch:
+      tags: [Collections]
+      summary: Save the order of these photos
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order]
+              properties:
+                order:
+                  type: array
+                  minItems: 1
+                  items: { type: object, required: [photoId, order], properties: { photoId: { type: string }, order: { type: integer } } }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /collections/{id}/promotional/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }, { $ref: '#/components/parameters/PhotoId' }]
+    delete:
+      tags: [Collections]
+      summary: Take a photo off this list
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /share/{shareId}:
+    parameters: [{ $ref: '#/components/parameters/ShareId' }]
+    get:
+      tags: [Client gallery]
+      summary: The gallery where the client chooses photos
+      security: [{}, { collectionPassword: [] }, { shareToken: [] }]
+      responses:
+        "200":
+          description: The gallery with photos and choices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collection]
+                properties:
+                  status: { const: OK }
+                  shareToken: { type: string, description: Only for galleries with a password. Send it in `X-Share-Token`. }
+                  collection: { $ref: '#/components/schemas/SharedCollection' }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: The collection is a draft or archived, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+    patch:
+      tags: [Client gallery]
+      summary: The client has finished choosing
+      description: Emails the photographer when notifications are on.
+      security: [{}, { collectionPassword: [] }, { shareToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: REVIEWING } } } } }
+      responses:
+        "200":
+          description: The collection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collection]
+                properties:
+                  status: { const: OK }
+                  collection:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      status: { $ref: '#/components/schemas/CollectionStatus' }
+                      clientName: { type: [string, 'null'] }
+                      shareId: { type: string }
+                      coverPhotoId: { type: [string, 'null'] }
+                      createdAt: { $ref: '#/components/schemas/DbTime' }
+        "400": { description: Another status was sent or the client is not choosing now, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /share/{shareId}/selections:
+    parameters: [{ $ref: '#/components/parameters/ShareId' }]
+    get:
+      tags: [Client gallery]
+      summary: What the client chose so far
+      security: [{}, { collectionPassword: [] }, { shareToken: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Selections' }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      tags: [Client gallery]
+      summary: Choose a photo, or change its label
+      security: [{}, { collectionPassword: [] }, { shareToken: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Selection' }
+      responses:
+        "200": { $ref: '#/components/responses/Selection' }
+        "400": { description: 'The label is wrong, or `SELECTION_LIMIT_REACHED`. `REJECTED` photos do not count.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: 'The client is not choosing now. Paid mode: `FEATURE_GATED`, `LABEL_PRO_ONLY`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /share/{shareId}/selections/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/ShareId' }, { $ref: '#/components/parameters/PhotoId' }]
+    delete:
+      tags: [Client gallery]
+      summary: Remove a photo from the selection
+      security: [{}, { collectionPassword: [] }, { shareToken: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: 'The client is not choosing now. Paid mode: `FEATURE_GATED`.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /share/{shareId}/preview/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/ShareId' }, { $ref: '#/components/parameters/PhotoId' }]
+    get:
+      tags: [Client gallery]
+      summary: A large photo with a watermark
+      description: >
+        Galleries with a password need an earlier `GET /share/{shareId}` in the same session.
+        At most 120 requests a minute from one address.
+      security: [{}]
+      responses:
+        "200": { description: The photo, content: { image/jpeg: {} } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: 'The collection is a draft or archived. Paid mode: the photographer has no PRO plan.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /deliver/{deliveryToken}:
+    parameters: [{ $ref: '#/components/parameters/DeliveryToken' }]
+    get:
+      tags: [Delivery]
+      summary: The finished photos
+      security: [{}, { collectionPassword: [] }, { deliverySessionToken: [] }]
+      responses:
+        "200":
+          description: The gallery
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collection]
+                properties:
+                  status: { const: OK }
+                  deliverySessionToken: { type: string, description: Only for galleries with a password. Send it in `X-Delivery-Session-Token`. }
+                  collection:
+                    type: object
+                    required: [id, name, clientName, collectionStatus, createdAt, expiresOn, photoCount, photos, branding]
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      clientName: { type: [string, 'null'] }
+                      collectionStatus: { $ref: '#/components/schemas/CollectionStatus' }
+                      createdAt: { $ref: '#/components/schemas/DbTime' }
+                      expiresOn: { type: [string, 'null'], format: date }
+                      photoCount: { type: integer }
+                      photos: { type: array, items: { $ref: '#/components/schemas/Photo' } }
+                      branding: { $ref: '#/components/schemas/Branding' }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: The collection is not delivered or is archived. `status` tells its stage., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /deliver/{deliveryToken}/zip:
+    parameters: [{ $ref: '#/components/parameters/DeliveryToken' }]
+    get:
+      tags: [Delivery]
+      summary: All finished photos in one ZIP
+      description: >
+        The first download sets `DOWNLOADED`. Photos that could not be added are listed in `MISSING-PHOTOS.txt`.
+        Galleries with a password need an earlier `GET /deliver/{deliveryToken}` in the same session.
+        At most 10 downloads in 15 minutes from one address, 4 of them in web size.
+      security: [{}]
+      parameters:
+        - { name: size, in: query, schema: { enum: [web] }, description: Smaller photos for the web. Full size without it. }
+      responses:
+        "200": { description: The ZIP, content: { application/zip: {} } }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: The collection is not delivered or is archived, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /deliver/{deliveryToken}/photo/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/DeliveryToken' }, { $ref: '#/components/parameters/PhotoId' }]
+    get:
+      tags: [Delivery]
+      summary: One finished photo in full size
+      description: >
+        The first download sets `DOWNLOADED`. Galleries with a password need an earlier
+        `GET /deliver/{deliveryToken}` in the same session. At most 300 downloads in 15 minutes from one address.
+      security: [{}]
+      responses:
+        "200": { description: The photo, content: { image/jpeg: {}, image/png: {}, image/webp: {} } }
+        "401": { $ref: '#/components/responses/GalleryPassword' }
+        "403": { description: The collection is not delivered or is archived, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { $ref: '#/components/responses/NotFound' }
+        "410": { $ref: '#/components/responses/Expired' }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+
+  /u/{username}:
+    parameters: [{ $ref: '#/components/parameters/Username' }]
+    get:
+      tags: [Public]
+      summary: A photographer's public profile
+      security: []
+      responses:
+        "200":
+          description: The profile with up to 4 photos of each public collection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, profile, cover, collections]
+                properties:
+                  status: { const: OK }
+                  profile: { $ref: '#/components/schemas/PublicProfile' }
+                  cover:
+                    oneOf:
+                      - { type: 'null', description: None chosen }
+                      - type: object
+                        description: Uploaded
+                        required: [imageUrl, smallUrl, focus]
+                        properties: { imageUrl: { type: string }, smallUrl: { type: string }, focus: { $ref: '#/components/schemas/Focus' } }
+                      - type: object
+                        description: A photo from a public collection
+                        required: [collectionId, title, photo, focus]
+                        properties:
+                          collectionId: { type: string }
+                          title: { type: [string, 'null'] }
+                          photo: { $ref: '#/components/schemas/PublicPhoto' }
+                          focus: { $ref: '#/components/schemas/Focus' }
+                  collections:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, photoCount, photos]
+                      properties:
+                        id: { type: string }
+                        title: { type: [string, 'null'] }
+                        photoCount: { type: integer }
+                        photos: { type: array, items: { $ref: '#/components/schemas/PublicPhoto' } }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /u/{username}/{collectionId}:
+    parameters: [{ $ref: '#/components/parameters/Username' }, { $ref: '#/components/parameters/PublicCollectionId' }]
+    get:
+      tags: [Public]
+      summary: A public collection
+      security: []
+      responses:
+        "200":
+          description: The collection with all photos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, photographer, collection]
+                properties:
+                  status: { const: OK }
+                  photographer:
+                    type: object
+                    required: [name, username, accentColor, fontFamily]
+                    properties:
+                      name: { type: [string, 'null'] }
+                      username: { type: string }
+                      accentColor: { type: [string, 'null'] }
+                      fontFamily: { type: [string, 'null'] }
+                  collection:
+                    type: object
+                    required: [id, title, photos]
+                    properties:
+                      id: { type: string }
+                      title: { type: [string, 'null'] }
+                      photos:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, thumbnailUrl, lqip, previewUrl]
+                          properties:
+                            id: { type: string }
+                            thumbnailUrl: { type: [string, 'null'] }
+                            lqip: { type: [string, 'null'] }
+                            previewUrl: { type: [string, 'null'], description: '`null` until the preview is made. Use the next route then.' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /u/{username}/{collectionId}/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/Username' }, { $ref: '#/components/parameters/PublicCollectionId' }, { $ref: '#/components/parameters/PhotoId' }]
+    get:
+      tags: [Public]
+      summary: A larger copy of a public photo
+      description: Makes the copy if there is none.
+      security: []
+      parameters:
+        - { name: grid, in: query, schema: { type: string }, description: For many photos at once. Gives the thumbnail instead of waiting when the server is busy. }
+      responses:
+        "302": { description: The address of the photo in `Location` }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /u/{username}/inquiry:
+    parameters: [{ $ref: '#/components/parameters/Username' }]
+    post:
+      tags: [Public]
+      summary: Write to the photographer
+      description: Sent by email and not stored. At most 5 messages an hour from one address and 50 a day to one photographer.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, message]
+              properties:
+                name: { type: string, maxLength: 100 }
+                email: { type: string, maxLength: 191 }
+                phone: { type: string, maxLength: 30 }
+                sessionType: { type: string, maxLength: 80 }
+                date: { type: string, format: date }
+                message: { type: string, maxLength: 3000 }
+                locale: { $ref: '#/components/schemas/Locale' }
+                extra: { type: string, description: Hidden field against spam. Leave it empty. }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { description: '`FIELDS_REQUIRED`, `FIELD_TOO_LONG`, `EMAIL_INVALID`, `PHONE_INVALID` or `DATE_INVALID`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "404": { description: '`NOT_FOUND`: no such public profile, or its form is off', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "429": { description: '`RATE_LIMITED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /promotional:
+    get:
+      tags: [Public]
+      summary: Up to 20 random photos for the home page
+      security: []
+      responses:
+        "200":
+          description: Photos that the photographers allowed to show
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, photos]
+                properties:
+                  status: { const: OK }
+                  photos:
+                    type: array
+                    items:
+                      type: object
+                      required: [photoId, collectionId, order, storagePath, thumbnailPath, lqip]
+                      properties:
+                        photoId: { type: string }
+                        collectionId: { type: string }
+                        order: { type: integer }
+                        storagePath: { type: string }
+                        thumbnailPath: { type: string }
+                        lqip: { type: [string, 'null'] }
+
+  /sitemap-profiles.xml:
+    get:
+      tags: [Public]
+      summary: Sitemap of the public profiles
+      security: []
+      responses:
+        "200": { description: The sitemap, content: { application/xml: {} } }
+
+  /feedback:
+    post:
+      tags: [Service]
+      summary: Report a bug or an idea
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, subject, description]
+              properties:
+                type: { enum: [BUG, FEATURE] }
+                subject: { type: string, maxLength: 255 }
+                description: { type: string }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /client-errors:
+    post:
+      tags: [Service]
+      summary: Error in the browser, for the server log
+      description: >
+        Secret parts of addresses are removed. Above 10 reports an hour from one address or 300 a day, they are
+        ignored. The answer is always the same.
+      security: [{ csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties: { message: { type: string }, page: { type: string }, stack: { type: string } }
+      responses:
+        "204": { description: Received }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /payments/checkout:
+    post:
+      tags: [Payments]
+      summary: Start paying for a plan
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [plan], properties: { plan: { enum: [STANDARD, PRO] } } } } }
+      responses:
+        "200": { $ref: '#/components/responses/StripePage' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /payments/portal:
+    post:
+      tags: [Payments]
+      summary: Manage the subscription
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/StripePage' }
+        "400": { description: There is no subscription, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+
+  /payments/history:
+    get:
+      tags: [Payments]
+      summary: The last 50 payments
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [payments]
+                properties:
+                  payments:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, amount, currency, status, plan, description, createdAt]
+                      properties:
+                        id: { type: string }
+                        amount: { type: integer, description: In cents }
+                        currency: { type: string }
+                        status: { enum: [succeeded, failed, pending] }
+                        plan: { enum: [STANDARD, PRO, null] }
+                        description: { type: [string, 'null'] }
+                        createdAt: { $ref: '#/components/schemas/IsoTime' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Events from Stripe
+      description: Only for Stripe. Each request is checked by its signature.
+      security: [{ stripeSignature: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, description: Stripe event } } } }
+      responses:
+        "200":
+          description: Received
+          content: { application/json: { schema: { type: object, required: [received], properties: { received: { const: true } } } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+
+  /admin/stats:
+    get:
+      tags: [Administration]
+      summary: Numbers for the whole site
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The numbers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalUsers, activeUsers, suspendedUsers, planBreakdown, totalCollections, collectionsByStatus, totalDownloads]
+                properties:
+                  totalUsers: { type: integer }
+                  activeUsers: { type: integer }
+                  suspendedUsers: { type: integer }
+                  planBreakdown: { type: object, description: Number of users for each plan, additionalProperties: { type: integer } }
+                  totalCollections: { type: integer }
+                  collectionsByStatus: { type: object, description: Number of collections for each stage, additionalProperties: { type: integer } }
+                  totalDownloads: { type: integer }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: Users, page by page
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/AdminLimit' }
+        - { name: search, in: query, schema: { type: string }, description: In names and emails }
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/UserStatus' } }
+        - { name: plan, in: query, schema: { $ref: '#/components/schemas/Plan' } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, pagination]
+                properties:
+                  users: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/users/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+    patch:
+      tags: [Administration]
+      summary: Change the role, status or plan of a user
+      description: Administrators cannot suspend or demote themselves. Written to the audit log.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+                status: { $ref: '#/components/schemas/UserStatus' }
+                plan: { $ref: '#/components/schemas/Plan' }
+      responses:
+        "200":
+          description: The user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, user]
+                properties:
+                  status: { const: OK }
+                  user: { $ref: '#/components/schemas/AdminUser' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+        "404": { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Administration]
+      summary: Delete a user with all collections and files
+      description: Cannot be undone. Administrators cannot be deleted. Written to the audit log.
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /admin/users/bulk:
+    post:
+      tags: [Administration]
+      summary: Change several users
+      description: The administrator's own account is left out of `suspend` and `plan`. Written to the audit log.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids: { type: array, minItems: 1, items: { type: string } }
+                action: { enum: [suspend, activate, plan] }
+                value: { $ref: '#/components/schemas/Plan', description: For the action `plan` }
+      responses:
+        "200":
+          description: Number of changed users
+          content: { application/json: { schema: { type: object, required: [status, updated], properties: { status: { const: OK }, updated: { type: integer } } } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/collections:
+    get:
+      tags: [Administration]
+      summary: Collections of all users, page by page
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/AdminLimit' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/CollectionStatus' } }
+        - { name: userId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [collections, pagination]
+                properties:
+                  collections:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, status, createdAt, userId, userEmail, userName, clientName, clientEmail, photoCount]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        status: { $ref: '#/components/schemas/CollectionStatus' }
+                        createdAt: { $ref: '#/components/schemas/DbTime' }
+                        userId: { type: string }
+                        userEmail: { type: string }
+                        userName: { type: [string, 'null'] }
+                        clientName: { type: [string, 'null'] }
+                        clientEmail: { type: [string, 'null'] }
+                        photoCount: { type: integer }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/collections/{id}:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    delete:
+      tags: [Administration]
+      summary: Delete any collection with its files
+      description: Cannot be undone. Written to the audit log.
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /admin/collections/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/CollectionId' }]
+    patch:
+      tags: [Administration]
+      summary: Set any stage of a collection
+      description: Sends no emails. A new `SELECTING` or `DELIVERED` stage clears the last day of the link. Written to the audit log.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [status], properties: { status: { enum: [DRAFT, SELECTING, REVIEWING, DELIVERED, ARCHIVED] } } }
+      responses:
+        "200":
+          description: The collection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collection]
+                properties:
+                  status: { const: OK }
+                  collection:
+                    type: object
+                    required: [id, name, status, createdAt, userId]
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      status: { $ref: '#/components/schemas/CollectionStatus' }
+                      createdAt: { $ref: '#/components/schemas/DbTime' }
+                      userId: { type: string }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /admin/audit-log:
+    get:
+      tags: [Administration]
+      summary: What administrators changed
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/AdminLimit' }
+        - { name: action, in: query, schema: { type: string }, example: USER_UPDATED }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs, pagination]
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, action, targetEntityType, targetEntityId, targetEmail, changes, ipAddress, createdAt, adminEmail, adminName]
+                      properties:
+                        id: { type: string }
+                        action: { type: string }
+                        targetEntityType: { type: string }
+                        targetEntityId: { type: string }
+                        targetEmail: { type: [string, 'null'] }
+                        changes: { type: [object, 'null'], description: Depends on the action }
+                        ipAddress: { type: [string, 'null'] }
+                        createdAt: { $ref: '#/components/schemas/DbTime' }
+                        adminEmail: { type: [string, 'null'] }
+                        adminName: { type: [string, 'null'] }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/download-stats:
+    get:
+      tags: [Administration]
+      summary: Downloads by collection
+      security: [{ session: [] }]
+      parameters:
+        - { name: collectionId, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Totals and one row for each collection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totals, collections]
+                properties:
+                  totals:
+                    type: object
+                    required: [totalDownloads, totalZip, totalIndividual, collectionsWithDownloads]
+                    properties:
+                      totalDownloads: { type: integer }
+                      totalZip: { type: integer }
+                      totalIndividual: { type: integer }
+                      collectionsWithDownloads: { type: integer }
+                  collections:
+                    type: array
+                    items:
+                      type: object
+                      required: [collectionId, collectionName, clientName, status, totalDownloads, zipDownloads, individualDownloads, firstDownload, lastDownload]
+                      properties:
+                        collectionId: { type: string }
+                        collectionName: { type: string }
+                        clientName: { type: [string, 'null'] }
+                        status: { $ref: '#/components/schemas/CollectionStatus' }
+                        totalDownloads: { type: integer }
+                        zipDownloads: { type: integer }
+                        individualDownloads: { type: integer }
+                        firstDownload: { $ref: '#/components/schemas/DbTime' }
+                        lastDownload: { $ref: '#/components/schemas/DbTime' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/cleanup-originals:
+    post:
+      tags: [Administration]
+      summary: Delete the originals of collections whose time has come
+      description: Cannot be undone. Does nothing in free mode.
+      security: [{ session: [], csrf: [] }]
+      responses:
+        "200":
+          description: Paid mode only. What was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, collectionsProcessed, totalPhotoRowsDeleted, totalFilesDeleted, details]
+                properties:
+                  status: { const: OK }
+                  collectionsProcessed: { type: integer }
+                  totalPhotoRowsDeleted: { type: integer }
+                  totalFilesDeleted: { type: integer }
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties: { collectionId: { type: string }, photoRowsDeleted: { type: integer }, filesDeleted: { type: integer } }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+        "409": { description: Free mode is on, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /admin/feedback:
+    get:
+      tags: [Administration]
+      summary: All reports of users
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, reports]
+                properties:
+                  status: { const: OK }
+                  reports:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, type, subject, description, status, createdAt, userEmail, userName]
+                      properties:
+                        id: { type: string }
+                        type: { enum: [BUG, FEATURE] }
+                        subject: { type: string }
+                        description: { type: string }
+                        status: { $ref: '#/components/schemas/ReportStatus' }
+                        createdAt: { $ref: '#/components/schemas/IsoTime' }
+                        userEmail: { type: string }
+                        userName: { type: [string, 'null'] }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+
+  /admin/feedback/{reportId}:
+    parameters: [{ name: reportId, in: path, required: true, schema: { type: string } }]
+    patch:
+      tags: [Administration]
+      summary: Change the status of a report
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: '#/components/schemas/ReportStatus' } } } } }
+      responses:
+        "200": { $ref: '#/components/responses/Ok' }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "401": { $ref: '#/components/responses/NotAuthenticated' }
+        "403": { $ref: '#/components/responses/AdminOnly' }
+        "404": { description: 'No such report, or it already has this status', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: PHPSESSID, description: Set by `POST /login` and `POST /auth/google` }
+    csrf: { type: apiKey, in: header, name: X-CSRF-Token, description: From `GET /csrf-token` }
+    collectionPassword: { type: apiKey, in: header, name: X-Collection-Password, description: 'The gallery password, URL-encoded. At most 10 attempts in 15 minutes.' }
+    shareToken: { type: apiKey, in: header, name: X-Share-Token, description: '`shareToken` from `GET /share/{shareId}`, with the same session cookie' }
+    deliverySessionToken: { type: apiKey, in: header, name: X-Delivery-Session-Token, description: '`deliverySessionToken` from `GET /deliver/{deliveryToken}`, with the same session cookie' }
+    stripeSignature: { type: apiKey, in: header, name: Stripe-Signature }
+
+  parameters:
+    CollectionId: { name: id, in: path, required: true, schema: { type: string } }
+    PublicCollectionId: { name: collectionId, in: path, required: true, schema: { type: string } }
+    PhotoId: { name: photoId, in: path, required: true, schema: { type: string } }
+    ShareId: { name: shareId, in: path, required: true, schema: { type: string }, description: The secret part of the selection link }
+    DeliveryToken: { name: deliveryToken, in: path, required: true, schema: { type: string }, description: The secret part of the download link }
+    Username: { name: username, in: path, required: true, schema: { type: string } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    AdminLimit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+
+  requestBodies:
+    Email:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email]
+            properties:
+              email: { type: string, format: email }
+              locale: { $ref: '#/components/schemas/Locale' }
+    PhotoFile:
+      required: true
+      content:
+        multipart/form-data:
+          schema: { type: object, required: [file], properties: { file: { type: string, contentMediaType: image/*, description: 'JPEG, PNG or WEBP, up to 20 MB' } } }
+    Selection:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [photoId]
+            properties:
+              photoId: { type: string }
+              label: { $ref: '#/components/schemas/Label', default: SELECTED }
+
+  responses:
+    Ok:
+      description: Done
+      content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: OK } } } } }
+    BadRequest: { description: A field is missing or not allowed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotAuthenticated: { description: Nobody is signed in, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: The CSRF token is missing or wrong, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    AdminOnly: { description: 'The user is not an administrator, or the CSRF token of a change is wrong', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: It does not exist or belongs to somebody else, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Expired: { description: The last day of the link has passed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    TooManyRequests: { description: Too many attempts. Wait and try again., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    GalleryPassword: { description: The gallery needs a password or it is wrong, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    RegistrationError:
+      description: The account was not created
+      content: { application/json: { schema: { type: object, required: [status, message], properties: { status: { const: error }, message: { type: string } } } } }
+    User:
+      description: The user
+      content: { application/json: { schema: { type: object, required: [status, user], properties: { status: { const: OK }, user: { $ref: '#/components/schemas/User' } } } } }
+    Collection:
+      description: The collection
+      content: { application/json: { schema: { type: object, required: [status, collection], properties: { status: { const: OK }, collection: { $ref: '#/components/schemas/Collection' } } } } }
+    Selections:
+      description: The chosen photos
+      content: { application/json: { schema: { type: object, required: [status, selections], properties: { status: { const: OK }, selections: { type: array, items: { $ref: '#/components/schemas/Selection' } } } } } }
+    Selection:
+      description: The choice
+      content: { application/json: { schema: { type: object, required: [status, selection], properties: { status: { const: OK }, selection: { $ref: '#/components/schemas/Selection' } } } } }
+    Portrait:
+      description: The address of the portrait, `null` when removed
+      content: { application/json: { schema: { type: object, required: [status, portraitUrl], properties: { status: { const: OK }, portraitUrl: { type: [string, 'null'] } } } } }
+    Portfolio:
+      description: The setting
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, portfolio]
+            properties:
+              status: { const: OK }
+              portfolio:
+                type: object
+                required: [isPublic, title, username]
+                properties:
+                  isPublic: { type: boolean }
+                  title: { type: [string, 'null'] }
+                  username: { type: [string, 'null'], description: '`null` while the profile is not public' }
+    StripePage:
+      description: Address of the Stripe page to open
+      content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } }
+    PublicProfileSettings:
+      description: The settings and the delivered collections
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, profile, collections]
+            properties:
+              status: { const: OK }
+              profile:
+                type: object
+                required: [name, username, suggestedUsername, isProfilePublic, inquiriesEnabled, languages, sessionTypes, portraitUrl, cover]
+                properties:
+                  name: { type: [string, 'null'] }
+                  bio: { type: [string, 'null'] }
+                  username: { type: [string, 'null'] }
+                  suggestedUsername: { type: string }
+                  isProfilePublic: { type: boolean }
+                  profileTagline: { type: [string, 'null'] }
+                  location: { type: [string, 'null'] }
+                  websiteUrl: { type: [string, 'null'] }
+                  instagramUrl: { type: [string, 'null'] }
+                  facebookUrl: { type: [string, 'null'] }
+                  contactEmail: { type: [string, 'null'] }
+                  contactPhone: { type: [string, 'null'] }
+                  inquiriesEnabled: { type: boolean }
+                  languages: { type: array, items: { $ref: '#/components/schemas/SpokenLanguage' } }
+                  sessionTypes: { type: array, items: { $ref: '#/components/schemas/SessionType' } }
+                  portraitUrl: { type: [string, 'null'] }
+                  cover: { $ref: '#/components/schemas/CoverSettings' }
+              collections:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, isPublic, title, photoCount, thumbnailUrl]
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    isPublic: { type: boolean }
+                    title: { type: string }
+                    photoCount: { type: integer }
+                    thumbnailUrl: { type: [string, 'null'] }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: A code in capitals or a text for developers }
+        limit: { type: integer, description: With the codes that end in `LIMIT_REACHED` }
+        type: { const: cumulative, description: The limit counts deleted collections too }
+        feature: { type: string }
+        passwordRequired: { const: true, description: Ask the client for the gallery password }
+        status: { $ref: '#/components/schemas/CollectionStatus' }
+    DbTime: { type: string, description: 'UTC, without a time zone in the text', example: '2027-01-02 15:04:05.123' }
+    DbTimeOrNull: { type: [string, 'null'], description: 'UTC, without a time zone in the text' }
+    IsoTime: { type: string, pattern: '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$', example: '2027-01-02T15:04:05+00:00' }
+    IsoTimeOrNull: { type: [string, 'null'], pattern: '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$' }
+    Flag: { enum: [0, 1] }
+    Locale: { enum: [lt, en, ru] }
+    LocaleOrNull: { enum: [lt, en, ru, null] }
+    SpokenLanguage: { enum: [lt, en, ru, pl, lv, et, uk, de, fr, es] }
+    NewPassword: { type: string, minLength: 8, maxLength: 72 }
+    Role: { enum: [USER, ADMIN] }
+    UserStatus: { enum: [ACTIVE, SUSPENDED] }
+    Plan: { enum: [FREE_TRIAL, STANDARD, PRO] }
+    ReportStatus: { enum: [OPEN, IN_PROGRESS, RESOLVED] }
+    Label: { enum: [SELECTED, FAVORITE, REJECTED] }
+    CollectionStatus:
+      enum: [DRAFT, SELECTING, REVIEWING, DELIVERED, DOWNLOADED, ARCHIVED]
+      description: 'DRAFT: being prepared. SELECTING: the client chooses. REVIEWING: the client has finished. DELIVERED: finished photos are ready. DOWNLOADED: the client has downloaded. ARCHIVED: links are closed.'
+    Pagination:
+      type: object
+      required: [total, page, limit, totalPages]
+      properties: { total: { type: integer }, page: { type: integer }, limit: { type: integer }, totalPages: { type: integer } }
+    Focus:
+      type: [object, 'null']
+      description: The point of the cover that always stays visible, in percent. `null` is the middle.
+      required: [x, y]
+      properties: { x: { type: integer, minimum: 0, maximum: 100 }, y: { type: integer, minimum: 0, maximum: 100 } }
+    SessionType:
+      type: object
+      required: [title]
+      properties: { title: { type: string, maxLength: 80 }, description: { type: string, maxLength: 300 } }
+    BrandingSettings:
+      type: [object, 'null']
+      description: The server stores any object. The website uses these fields.
+      additionalProperties: true
+      properties: { logoHeight: { type: integer }, logoPosition: { type: string }, fontFamily: { type: string } }
+    Branding:
+      type: [object, 'null']
+      description: 'Look of the gallery. Paid mode: `null` without the PRO plan.'
+      required: [logoUrl, accentColor, photographerName, settings]
+      properties:
+        logoUrl: { type: [string, 'null'] }
+        accentColor: { type: [string, 'null'] }
+        photographerName: { type: [string, 'null'] }
+        settings: { $ref: '#/components/schemas/BrandingSettings' }
+    CoverSettings:
+      type: [object, 'null']
+      required: [id, collectionId, thumbnailUrl, focus]
+      properties:
+        id: { type: [string, 'null'], description: '`null` for an uploaded cover' }
+        collectionId: { type: [string, 'null'] }
+        thumbnailUrl: { type: [string, 'null'] }
+        focus: { $ref: '#/components/schemas/Focus' }
+    User:
+      type: object
+      required: [id, email, name, role, plan, subscriptionStatus, createdAt, bio, trialEndsAt, planDowngradedAt, collectionsCreatedCount, emailVerified, brandingLogoUrl, brandingColor, brandingSettings, hasPassword]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: [string, 'null'] }
+        bio: { type: [string, 'null'] }
+        role: { $ref: '#/components/schemas/Role' }
+        plan: { $ref: '#/components/schemas/Plan' }
+        subscriptionStatus: { enum: [FREE_TRIAL, ACTIVE, CANCELED, INACTIVE] }
+        createdAt: { $ref: '#/components/schemas/IsoTime' }
+        trialEndsAt: { $ref: '#/components/schemas/IsoTimeOrNull' }
+        planDowngradedAt: { $ref: '#/components/schemas/IsoTimeOrNull' }
+        subscriptionEndsAt: { $ref: '#/components/schemas/IsoTimeOrNull', description: Only in `GET /auth/me` }
+        stripeCustomerId: { type: [string, 'null'], description: Only in `GET /auth/me` }
+        collectionsCreatedCount: { type: integer, description: Deleted collections count too }
+        emailVerified: { enum: [0, 1, false, true], description: A boolean after signing in and a number elsewhere }
+        hasPassword: { type: boolean, description: '`false` for accounts that only use Google' }
+        locale: { $ref: '#/components/schemas/LocaleOrNull', description: Not in the answers of the sign-in and logo routes }
+        brandingLogoUrl: { type: [string, 'null'], description: A path in the photo storage and not a full address }
+        brandingColor: { type: [string, 'null'] }
+        brandingSettings: { $ref: '#/components/schemas/BrandingSettings' }
+    AdminUser:
+      type: object
+      required: [id, email, name, role, plan, status, createdAt, collectionsCreatedCount, emailVerified]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: [string, 'null'] }
+        role: { $ref: '#/components/schemas/Role' }
+        plan: { $ref: '#/components/schemas/Plan' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+        collectionsCreatedCount: { type: integer }
+        emailVerified: { $ref: '#/components/schemas/Flag' }
+        totalPhotos: { type: integer, description: Only in the list }
+    PublicProfile:
+      type: object
+      required: [name, username, bio, tagline, sessionTypes, languages, portraitUrl, location, websiteUrl, instagramUrl, facebookUrl, contactEmail, contactPhone, inquiriesEnabled, logoUrl, accentColor, fontFamily]
+      properties:
+        name: { type: [string, 'null'] }
+        username: { type: string }
+        bio: { type: [string, 'null'] }
+        tagline: { type: [string, 'null'] }
+        sessionTypes: { type: array, items: { $ref: '#/components/schemas/SessionType' } }
+        languages: { type: array, items: { $ref: '#/components/schemas/SpokenLanguage' } }
+        portraitUrl: { type: [string, 'null'] }
+        location: { type: [string, 'null'] }
+        websiteUrl: { type: [string, 'null'] }
+        instagramUrl: { type: [string, 'null'] }
+        facebookUrl: { type: [string, 'null'] }
+        contactEmail: { type: [string, 'null'] }
+        contactPhone: { type: [string, 'null'] }
+        inquiriesEnabled: { type: boolean }
+        logoUrl: { type: [string, 'null'] }
+        accentColor: { type: [string, 'null'] }
+        fontFamily: { type: [string, 'null'] }
+    PublicPhoto:
+      type: object
+      required: [id, thumbnailUrl, lqip]
+      properties:
+        id: { type: string }
+        thumbnailUrl: { type: [string, 'null'] }
+        lqip: { type: [string, 'null'], description: Tiny blurred copy as a data address }
+    Photo:
+      type: object
+      required: [id, filename, storagePath, thumbnailPath, lqip, createdAt]
+      properties:
+        id: { type: string }
+        filename: { type: string }
+        storagePath: { type: string, description: A path in the photo storage and not a full address }
+        thumbnailPath: { type: [string, 'null'] }
+        lqip: { type: [string, 'null'], description: Tiny blurred copy as a data address }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+    OrderedPhoto:
+      type: object
+      required: [id, filename, storagePath, thumbnailPath, lqip, order, createdAt]
+      properties:
+        id: { type: string }
+        filename: { type: string }
+        storagePath: { type: string }
+        thumbnailPath: { type: [string, 'null'] }
+        lqip: { type: [string, 'null'] }
+        order: { type: [integer, 'null'] }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+    Selection:
+      type: object
+      required: [id, photoId, label, createdAt]
+      properties:
+        id: { type: string }
+        photoId: { type: string }
+        label: { $ref: '#/components/schemas/Label' }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+    CollectionListItem:
+      type: object
+      required: [id, name, status, shareId, photoCount, coverPhotoPath, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/CollectionStatus' }
+        clientName: { type: [string, 'null'] }
+        clientEmail: { type: [string, 'null'] }
+        clientLocale: { $ref: '#/components/schemas/LocaleOrNull' }
+        shareId: { type: [string, 'null'] }
+        coverPhotoId: { type: [string, 'null'] }
+        coverPhotoPath: { type: [string, 'null'] }
+        photoCount: { type: integer, description: 'From DELIVERED on, the finished photos if there are any' }
+        selectionLimit: { type: [integer, 'null'] }
+        emailNotifications: { $ref: '#/components/schemas/Flag' }
+        isPortfolioOnly: { $ref: '#/components/schemas/Flag' }
+        autoArchiveAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        archivedAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        deleteAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+        updatedAt: { $ref: '#/components/schemas/DbTime' }
+    Collection:
+      type: object
+      required: [id, name, status, shareId, deliveryToken, hasPassword, expiresOn, selectionLimit, emailNotifications, isPortfolioOnly, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/CollectionStatus' }
+        clientName: { type: [string, 'null'] }
+        clientEmail: { type: [string, 'null'] }
+        clientLocale: { $ref: '#/components/schemas/LocaleOrNull' }
+        shareId: { type: [string, 'null'], description: 'For https://pixelforge.pro/share/{shareId}' }
+        deliveryToken: { type: [string, 'null'], description: 'For https://pixelforge.pro/deliver/{deliveryToken}. Made when the collection is delivered.' }
+        coverPhotoId: { type: [string, 'null'] }
+        sourceFolder: { type: [string, 'null'] }
+        lightroomPath: { type: [string, 'null'] }
+        allowPromotionalUse: { $ref: '#/components/schemas/Flag' }
+        hasPassword: { type: boolean }
+        selectionLimit: { type: [integer, 'null'] }
+        emailNotifications: { type: boolean }
+        isPortfolioOnly: { type: boolean }
+        expiresOn: { type: [string, 'null'], format: date, description: 'Last day of the client link, in Lithuanian time' }
+        expiresAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        originalsCleanupAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        autoArchiveAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        archivedAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        deleteAt: { $ref: '#/components/schemas/DbTimeOrNull' }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+        updatedAt: { $ref: '#/components/schemas/DbTime' }
+    SharedCollection:
+      type: object
+      required: [id, name, status, clientName, shareId, coverPhotoId, deliveryToken, expiresOn, createdAt, selectionLimit, proFeatures, watermarked, branding, photos, selections]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/CollectionStatus' }
+        clientName: { type: [string, 'null'] }
+        shareId: { type: string }
+        coverPhotoId: { type: [string, 'null'] }
+        deliveryToken: { type: [string, 'null'] }
+        expiresOn: { type: [string, 'null'], format: date }
+        createdAt: { $ref: '#/components/schemas/DbTime' }
+        selectionLimit: { type: [integer, 'null'] }
+        proFeatures: { type: boolean }
+        watermarked: { type: boolean }
+        branding: { $ref: '#/components/schemas/Branding' }
+        photos:
+          type: array
+          items:
+            type: object
+            required: [id, filename, lqip, order, createdAt]
+            properties:
+              id: { type: string }
+              filename: { type: string }
+              lqip: { type: [string, 'null'] }
+              order: { type: [integer, 'null'] }
+              createdAt: { $ref: '#/components/schemas/DbTime' }
+              watermarkedThumbnailPath: { type: string, description: When `watermarked` is true }
+              storagePath: { type: string, description: 'When `watermarked` is false (paid mode)' }
+              thumbnailPath: { type: [string, 'null'], description: 'When `watermarked` is false (paid mode)' }
+        selections: { type: array, items: { $ref: '#/components/schemas/Selection' } }
